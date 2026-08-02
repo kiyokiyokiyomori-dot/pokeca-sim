@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- 本家と同じ手法：公式サイトの画像を直リンク表示するためリファラを送らない -->
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1B2440">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>ポケカ プレイシミュレータ（非公式）</title>
+<style>
+:root{
+  --mat:#1B2440; --line:#39466F;
+  --paper:#F6F1E3; --ink:#2A241A; --gold:#E3B34C; --red:#D94F3D;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{min-height:100vh;background:radial-gradient(1200px 500px at 50% -10%, #2A3760 0%, var(--mat) 55%) fixed;
+  color:#E9E6DB;font-family:'Hiragino Kaku Gothic ProN','Yu Gothic',system-ui,sans-serif}
+#app{min-height:100vh;display:flex;flex-direction:column;padding-bottom:4px}
+button{font-family:inherit;cursor:pointer}
+
+/* ---- セットアップ ---- */
+.setup{max-width:520px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 20px 36px;width:100%}
+.eyebrow{color:var(--gold);letter-spacing:.25em;font-size:11px;margin:0 0 10px}
+.setup h1{font-size:34px;line-height:1.2;margin:0 0 12px;font-weight:800;letter-spacing:.04em}
+.lede{color:#B9BDD0;font-size:14px;line-height:1.7;margin:0 0 18px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabbtn{flex:1;background:transparent;border:1px solid var(--line);color:#9AA1BE;border-radius:10px;padding:10px;font-weight:700;font-size:13px}
+.tabbtn.on{background:#2B3557;color:#fff;border-color:#5A6899}
+.codein{width:100%;background:#131A30;border:1px solid var(--line);border-radius:12px;color:#E9E6DB;
+  padding:14px;font-size:16px;letter-spacing:.06em;font-family:ui-monospace,monospace}
+.note{font-size:11px;color:#8E96B6;margin:8px 2px 0;line-height:1.7}
+.setup textarea{width:100%;background:#131A30;border:1px solid var(--line);border-radius:12px;
+  color:#E9E6DB;padding:14px;font-size:13px;line-height:1.7;resize:vertical}
+.row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.status{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:12px;color:#C9CEDF;min-height:18px}
+.spin{width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--gold);border-radius:50%;
+  animation:rot .8s linear infinite;display:inline-block;flex-shrink:0}
+@keyframes rot{to{transform:rotate(360deg)}}
+.errbox{margin-top:14px;background:#3A2320;border:1px solid #7A3A30;color:#F5C2B8;border-radius:12px;
+  padding:12px 14px;font-size:12px;line-height:1.7}
+.errbox:empty{display:none}
+.builtin{margin-top:22px;border-top:1px solid var(--line);padding-top:16px}
+.bihead{font-size:11px;letter-spacing:.15em;color:var(--gold);margin:0 0 10px}
+.builtin .sbtn{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bicode{font-family:ui-monospace,monospace;font-size:10px;color:#8E96B6;font-weight:400}
+.credit{margin-top:26px;font-size:10px;color:#6E7594;line-height:1.8}
+
+/* ---- ボタン ---- */
+.btn{background:#2B3557;border:1px solid var(--line);color:#E9E6DB;border-radius:10px;
+  padding:10px 14px;font-size:13px;font-weight:700}
+.btn:disabled{opacity:.5}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#241B05}
+.btn.xs{padding:6px 10px;font-size:12px;border-radius:8px}
+.mono{font-family:ui-monospace,monospace;min-width:32px;text-align:center;display:inline-block}
+
+/* ---- プレイ画面 ---- */
+.topbar{display:flex;justify-content:space-between;align-items:center;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px}
+.logo{font-weight:900;letter-spacing:.3em;font-size:12px;color:var(--gold)}
+.tb-actions{display:flex;gap:8px}
+.mat{flex:1;padding:4px 12px 8px;display:flex;flex-direction:column;gap:10px;max-width:560px;width:100%;margin:0 auto}
+.zone{border:2px dashed var(--line);border-radius:14px;padding:8px 10px 10px;position:relative;background:rgba(255,255,255,.02)}
+.zone.hot{border-color:var(--gold);animation:pulse 1s infinite}
+@keyframes pulse{50%{border-color:#fff}}
+.zlabel{font-size:10px;letter-spacing:.2em;color:#8E96B6;display:block;margin-bottom:6px}
+.strip{display:flex;gap:10px}
+.side{flex:1}
+.prow{display:flex;gap:5px;flex-wrap:wrap;min-height:20px}
+.battle{display:flex;flex-direction:column;align-items:center;min-height:118px}
+.brow{display:flex;gap:6px;justify-content:center}
+.hint{color:#6E7594;font-size:11px}
+
+/* ---- カード ---- */
+.card{position:relative;width:74px;aspect-ratio:63/88;background:var(--paper);color:var(--ink);
+  border:1px solid #C9BEA3;border-radius:7px;padding:0;overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:0 2px 5px rgba(0,0,0,.45);flex-shrink:0}
+.card.new{animation:deal .18s ease-out}
+@keyframes deal{from{transform:translateY(8px);opacity:.3}}
+.card.sm{width:52px;border-radius:6px}
+.cimg{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.card.hasimg{background:#0D1226;border-color:#0D1226}
+.fb{display:flex;flex-direction:column;flex:1;min-height:0;pointer-events:none}
+.card.hasimg .fb{display:none}
+.card.hasimg.noimg .cimg{display:none}
+.card.hasimg.noimg{background:var(--paper);border-color:#C9BEA3}
+.card.hasimg.noimg .fb{display:flex}
+.cbar{height:6px;width:100%;flex-shrink:0}
+.cname{flex:1;font-size:10px;font-weight:800;line-height:1.25;padding:4px 4px 0;text-align:left;
+  display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
+.card.sm .cname{font-size:8.5px}
+.ccat{font-size:7px;color:#8A8064;padding:0 4px 3px;text-align:left;letter-spacing:.08em}
+.card.back{background:repeating-conic-gradient(from 0deg,#26305A 0 15deg,#1B2440 15deg 30deg);
+  border-color:#0E1428;align-items:center;justify-content:center}
+.backmark{color:var(--gold);font-size:18px;text-shadow:0 0 8px rgba(227,179,76,.6);margin:auto}
+.minicard{width:40px;aspect-ratio:63/88;border-radius:5px;background:#EDE6D2;border:1px solid #C9BEA3}
+.minicard.back{background:repeating-conic-gradient(from 0deg,#26305A 0 15deg,#1B2440 15deg 30deg);
+  border-color:#0E1428;display:flex;align-items:center;justify-content:center}
+.minicard.back .backmark{font-size:12px;margin:0}
+.minicard.lost{background:#3A2A4A;border-color:#5A4370}
+.ph{width:74px;aspect-ratio:63/88;border:1.5px dashed var(--line);border-radius:7px;background:transparent;color:#8E96B6;font-size:10px}
+.ph.sm{width:52px}
+.slotwrap{position:relative}
+.stackn{position:absolute;top:-6px;left:-6px;background:#2B3557;border:1px solid var(--line);
+  color:#E9E6DB;font-size:10px;font-weight:800;border-radius:20px;padding:1px 6px;z-index:2;pointer-events:none}
+.dmg{position:absolute;bottom:-6px;right:-6px;background:var(--red);color:#fff;font-weight:900;
+  font-size:11px;border-radius:50%;min-width:26px;height:26px;display:flex;align-items:center;justify-content:center;
+  border:2px solid rgba(255,255,255,.2);box-shadow:0 2px 4px rgba(0,0,0,.5);z-index:2;pointer-events:none}
+
+.piles{justify-content:space-around;border:none;background:none;padding:0}
+.pile{display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:none;color:#C9CEDF;font-size:11px}
+.pile b{color:#fff;font-family:ui-monospace,monospace;font-size:13px}
+
+.handbar{background:linear-gradient(#161E38,#10162B);border-top:1px solid var(--line);
+  padding:8px 12px calc(10px + env(safe-area-inset-bottom));
+  max-width:560px;width:100%;margin:0 auto;border-radius:16px 16px 0 0}
+.hand{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 8px;min-height:110px;align-items:flex-start}
+.actions{display:flex;gap:8px;overflow-x:auto;padding-top:2px}
+.actions .btn{white-space:nowrap;flex-shrink:0}
+.targetbar{margin-top:8px;background:#3A3115;border:1px solid var(--gold);color:#F2D890;
+  border-radius:10px;padding:8px 10px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+
+/* ---- シート／モーダル ---- */
+.scrim{position:fixed;inset:0;background:rgba(6,9,20,.66);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.scrim.center{align-items:center}
+.sheet,.modal{background:#1E2746;border:1px solid var(--line);border-bottom:none;border-radius:18px 18px 0 0;
+  width:100%;max-width:560px;padding:14px 14px calc(22px + env(safe-area-inset-bottom));
+  max-height:78vh;overflow-y:auto;animation:up .18s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.4}}
+.stitle{font-weight:800;font-size:14px;margin:2px 4px 10px;color:#fff}
+.sbtn{display:block;width:100%;text-align:left;background:#2B3557;border:1px solid var(--line);color:#E9E6DB;
+  border-radius:10px;padding:12px 14px;font-size:13px;font-weight:700;margin-bottom:7px}
+.sbtn.danger{background:#4A2620;border-color:#7A3A30;color:#F5C2B8}
+.sbtn.cancel{background:transparent;text-align:center;color:#9AA1BE}
+.dmgrow{display:flex;align-items:center;gap:10px;background:#141B33;border:1px solid var(--line);
+  border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:13px}
+.dmgnum{font-family:ui-monospace,monospace;font-size:16px;color:var(--gold);min-width:36px;text-align:center}
+.mhead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.mctl{display:flex;gap:6px;align-items:center}
+.mnote{font-size:11px;color:#8E96B6;margin:0 0 8px}
+.grid{display:flex;flex-wrap:wrap;gap:7px;padding:4px 0 10px}
+.mfoot{display:flex;gap:8px;padding-top:6px;border-top:1px solid var(--line)}
+
+/* ---- コイン ---- */
+.coinbox{background:#1E2746;border:1px solid var(--line);border-radius:18px;padding:26px;
+  display:flex;flex-direction:column;align-items:center;gap:14px}
+.coin{width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#F5D98A,#C9922B 70%);
+  border:4px solid #8A6417;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;color:#5C420E;
+  box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.coin.spinning{animation:flip .9s ease-in-out}
+@keyframes flip{0%{transform:rotateX(0)}100%{transform:rotateX(1440deg)}}
+.coinres{font-size:18px;font-weight:900;letter-spacing:.2em;color:var(--gold);margin:0}
+
+#toast{position:fixed;bottom:180px;left:50%;transform:translateX(-50%);background:#0D1226;border:1px solid var(--line);
+  color:#E9E6DB;font-size:12px;padding:9px 16px;border-radius:99px;z-index:80;white-space:nowrap;
+  box-shadow:0 4px 14px rgba(0,0,0,.5);display:none}
+
+@media (prefers-reduced-motion: reduce){
+  .card.new,.sheet,.modal,.coin.spinning{animation:none}
+  .zone.hot{animation:none;border-color:var(--gold)}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+
+/* ============================================================
+   ポケカ プレイシミュレータ（非公式ファンツール・単体HTML版）
+   - 公式デッキコード読み込み：CORSプロキシ経由で公式デッキページを
+     取得し、カードID・名前・画像パスを解析（本家card-tools.comは
+     同じことをPHPサーバーで行っています）
+   - カード画像：公式サーバーへの直リンク（no-referrer）
+   ============================================================ */
+
+let UID = 1;
+const catColor = { pokemon: "#4E7A4C", trainer: "#9A5B2B", energy: "#8A7326", other: "#5A5F72" };
+const catLabel = { pokemon: "ポケモン", trainer: "トレーナーズ", energy: "エネルギー", other: "カード" };
+
+const BUILTIN_DECKS = [
+  {
+    label: "サーナイトex（内蔵サンプル）",
+    code: "gnHQgg-Yqya3d-nHLnHN",
+    groups: [
+      ["サーナイトex",2,"pokemon"],["キルリア",4,"pokemon"],["ラルトス",4,"pokemon"],
+      ["フワンテ",2,"pokemon"],["ハバタクカミ",2,"pokemon"],["サケブシッポ",1,"pokemon"],
+      ["マナフィ",1,"pokemon"],
+      ["なかよしポフィン",4,"trainer"],["ネストボール",2,"trainer"],["ヒスイのヘビーボール",1,"trainer"],
+      ["ハイパーボール",3,"trainer"],["大地の器",1,"trainer"],["ともだちてちょう",1,"trainer"],
+      ["すごいつりざお",2,"trainer"],["カウンターキャッチャー",2,"trainer"],["ダメージポンプ",1,"trainer"],
+      ["アンフェアスタンプ ACE SPEC",1,"trainer"],["ワザマシン エヴォリューション",2,"trainer"],
+      ["勇気のおまもり",2,"trainer"],["ゴージャスマント",1,"trainer"],
+      ["ペパー",4,"trainer"],["ナンジャモ",4,"trainer"],["フトゥー博士のシナリオ",1,"trainer"],
+      ["ボスの指令",1,"trainer"],["ボウルタウン",2,"trainer"],
+      ["基本超エネルギー",9,"energy"],
+    ],
+  },
+];
+
+const SAMPLE_TEXT = "ポケモン (17)\n4 ヒトカゲ\n2 リザード\n3 リザードンex\n2 ポッポ\n2 ピジョットex\n1 ネオラントV\n1 かがやくリザードン\n1 マナフィ\n1 ミュウex\n\nトレーナーズ (31)\n4 博士の研究\n3 ナンジャモ\n2 ボスの指令\n4 ペパー\n4 ハイパーボール\n3 ネストボール\n4 ふしぎなアメ\n1 すごいつりざお\n1 ロストスイーパー\n1 カウンターキャッチャー\n1 まけんきハチマキ\n1 緊急ボード\n2 崩れたスタジアム\n\nエネルギー (12)\n10 基本炎エネルギー\n2 ミストエネルギー";
+
+/* ---------- ユーティリティ ---------- */
+const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+const shuffleArr = (a) => { const arr=[...a]; for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];} return arr; };
+const emptyField = () => [null,null,null,null,null,null];
+const snap = (o) => JSON.parse(JSON.stringify(o));
+
+/* ---------- デッキ解析 ---------- */
+function parseDeckText(text){
+  const cards=[]; let cat="other";
+  for(let raw of text.split(/\r?\n/)){
+    const line=raw.trim(); if(!line) continue;
+    const plain=line.replace(/[（(].*?[)）]/g,"").trim();
+    if(!/\d/.test(plain)){
+      if(/ポケモン(?!の)/.test(plain)){cat="pokemon";continue;}
+      if(/(トレーナ|グッズ|サポート|スタジアム|どうぐ)/.test(plain)){cat="trainer";continue;}
+      if(/エネルギー/.test(plain)){cat="energy";continue;}
+    }
+    let m=line.match(/^(\d+)[\s×x枚]*[\s]+(.+)$/)||line.match(/^(.+?)[\s]*[×x]?[\s]*(\d+)\s*枚?$/);
+    let count=1,name=line;
+    if(m){ if(/^\d+$/.test(m[1])){count=parseInt(m[1],10);name=m[2].trim();} else {name=m[1].trim();count=parseInt(m[2],10);} }
+    if(!name) continue;
+    let c=cat; if(c==="other"&&/エネルギー/.test(name)) c="energy";
+    for(let i=0;i<count;i++) cards.push({uid:UID++,name,cat:c,img:null});
+  }
+  return cards;
+}
+
+const PROXIES = [
+  (u)=>`https://corsproxy.io/?url=${encodeURIComponent(u)}`,
+  (u)=>`https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+  (u)=>`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
+];
+
+function firstOk(promises){
+  return new Promise((resolve,reject)=>{
+    let n=promises.length;
+    if(!n) return reject(new Error("no proxies"));
+    promises.forEach(p=>p.then(resolve,()=>{ if(--n===0) reject(new Error("all failed")); }));
+  });
+}
+
+async function fetchHtml(url,onStatus){
+  onStatus("公式サイトからデータ取得中…");
+  const tryOne=async(make)=>{
+    const ctrl=new AbortController();
+    const t=setTimeout(()=>ctrl.abort(),10000);
+    try{
+      const res=await fetch(make(url),{signal:ctrl.signal});
+      if(!res.ok) throw new Error("status "+res.status);
+      const text=await res.text();
+      if(!text||text.length<300) throw new Error("empty");
+      return text;
+    } finally { clearTimeout(t); }
+  };
+  try{ return await firstOk(PROXIES.map(p=>tryOne(p))); }
+  catch(e){ return null; }
+}
+
+/* confirm.html：hidden input（deck_pke等）＝カードID/枚数、PCGDECKのJS＝画像/名前 */
+function parseConfirmHtml(html){
+  const catOf=(k)=>k==="pke"?"pokemon":k==="ene"?"energy":"trainer";
+  const found={}; let m;
+  const re1=/id=["']deck_([a-z]+)["'][^>]*?value=["']([^"']*)["']/g;
+  while((m=re1.exec(html))) found[m[1]]=m[2];
+  const re2=/value=["']([^"']*)["'][^>]*?id=["']deck_([a-z]+)["']/g;
+  while((m=re2.exec(html))) if(!(m[2] in found)) found[m[2]]=m[1];
+
+  const groups=[];
+  for(const [key,val] of Object.entries(found)){
+    if(!val) continue;
+    for(const chunk of val.split("-")){
+      const mm=chunk.match(/^(\d+)_(\d+)/);
+      if(mm) groups.push({cardId:mm[1],count:parseInt(mm[2],10),cat:catOf(key)});
+    }
+  }
+  if(!groups.length) return null;
+
+  const imgs={},names={};
+  const pictRe=/searchItemCardPict\[(\d+)\]\s*=\s*['"]([^'"]+)['"]/g;
+  while((m=pictRe.exec(html))) imgs[m[1]]=m[2];
+  const nameRe=/searchItemNameAlt\[(\d+)\]\s*=\s*['"]([^'"]+)['"]/g;
+  while((m=nameRe.exec(html))) names[m[1]]=m[2];
+  const anyImg=/(\/assets\/images\/card_images\/[^"'\s>]+?\.(?:jpg|png))/g;
+  while((m=anyImg.exec(html))){
+    const idm=m[1].match(/\/0*(\d+)_/);
+    if(idm&&!imgs[idm[1]]) imgs[idm[1]]=m[1];
+  }
+  return groups.map(g=>({
+    ...g,
+    img: imgs[g.cardId]?(imgs[g.cardId].startsWith("http")?imgs[g.cardId]:"https://www.pokemon-card.com"+imgs[g.cardId]):null,
+    name: names[g.cardId]||null,
+  }));
+}
+
+/* print.html：サーバー描画の表からカード名・枚数を確実に取得 */
+function parsePrintHtml(html){
+  try{
+    const doc=new DOMParser().parseFromString(html,"text/html");
+    const groups=[];
+    for(const t of doc.querySelectorAll("table")){
+      const head=(t.querySelector("th")?.textContent||"").trim();
+      let cat=null;
+      if(/^ポケモン$/.test(head)) cat="pokemon";
+      else if(/(グッズ|どうぐ|サポート|スタジアム)/.test(head)) cat="trainer";
+      else if(/エネルギー/.test(head)) cat="energy";
+      if(!cat) continue;
+      for(const tr of t.querySelectorAll("tr")){
+        const tds=tr.querySelectorAll("td");
+        if(tds.length<2) continue;
+        const name=tds[0].textContent.trim();
+        const count=parseInt(tds[1].textContent.trim(),10);
+        if(!name||!count) continue;
+        groups.push({name,count,cat,cardId:null,img:null});
+      }
+    }
+    return groups.length?groups:null;
+  }catch(e){ return null; }
+}
+
+function mergeNames(confirmGroups,printGroups){
+  if(!printGroups) return confirmGroups;
+  const byCat={pokemon:[],trainer:[],energy:[]};
+  printGroups.forEach(g=>byCat[g.cat]&&byCat[g.cat].push(g));
+  const idx={pokemon:0,trainer:0,energy:0};
+  return confirmGroups.map(g=>{
+    if(g.name) return g;
+    const p=(byCat[g.cat]||[])[idx[g.cat]];
+    if(p){ idx[g.cat]++; return {...g,name:p.name}; }
+    return g;
+  });
+}
+
+function groupsToCards(groups){
+  const out=[];
+  for(const g of groups){
+    const name=g.name||(g.img?(g.img.match(/_P_([A-Z0-9]+)\./)?.[1]||("カード"+g.cardId)):("カード"+(g.cardId||"?")));
+    for(let i=0;i<g.count;i++) out.push({uid:UID++,name,cat:g.cat,img:g.img||null});
+  }
+  return out;
+}
+
+/* ---------- 状態 ---------- */
+let Z=null;
+let history=[];
+const ui={
+  screen:"setup", tab:"code",
+  deckCode:"", deckText:"",
+  loading:false, error:"",
+  sheet:null, modal:null, target:null,
+  viewCount:"all", fromTop:true,
+  coin:null,
+};
+const justAdded=new Set();
+let toastTimer=null;
+
+function toast(msg){
+  const el=document.getElementById("toast");
+  el.textContent=msg; el.style.display="block";
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>{el.style.display="none";},1800);
+}
+
+function mutate(fn,label){
+  const prev=snap(Z);
+  fn(Z);
+  history.push(prev);
+  if(history.length>60) history.shift();
+  if(label) toast(label);
+  renderPlay(); renderOverlay();
+}
+function undo(){
+  if(!history.length){ toast("戻せる操作がありません"); return; }
+  Z=history.pop();
+  ui.sheet=null; ui.target=null;
+  toast("一手戻しました");
+  renderPlay(); renderOverlay();
+}
+
+/* ---------- デッキ読み込み ---------- */
+function startGame(cards,note){
+  Z={deck:shuffleArr(cards),hand:[],trash:[],lost:[],prizes:[],field:emptyField(),stadium:null};
+  history=[]; ui.screen="play"; ui.sheet=null; ui.modal=null; ui.target=null;
+  render();
+  toast(note||`${cards.length}枚のデッキを読み込みました`);
+}
+
+function loadBuiltin(i){
+  const d=BUILTIN_DECKS[i];
+  const cards=groupsToCards(d.groups.map(([name,count,cat])=>({name,count,cat,cardId:null,img:null})));
+  startGame(cards,`内蔵デッキ「${d.label}」（${cards.length}枚）`);
+}
+
+function loadFromText(){
+  const cards=parseDeckText(ui.deckText);
+  if(!cards.length){ setError("デッキを読み取れませんでした。「枚数 カード名」の形式で入力してください。"); return; }
+  startGame(cards);
+}
+
+async function loadFromCode(){
+  const code=ui.deckCode.trim();
+  if(!/^[A-Za-z0-9]{4,8}-[A-Za-z0-9]{4,8}-[A-Za-z0-9]{4,8}$/.test(code)){
+    setError("デッキコードの形式が違うようです（例: gnHQgg-Yqya3d-nHLnHN）"); return;
+  }
+  ui.loading=true; setError(""); syncSetupCtl();
+  const setStatus=(s)=>{ const el=document.getElementById("status"); if(el) el.innerHTML=`<span class="spin"></span>${esc(s)}`; };
+  try{
+    const confirmUrl=`https://www.pokemon-card.com/deck/confirm.html/deckID/${code}/`;
+    const printUrl=`https://www.pokemon-card.com/deck/print.html/deckID/${code}/`;
+    let cards=null;
+
+    const confirmHtml=await fetchHtml(confirmUrl,setStatus);
+    if(confirmHtml){
+      let cg=parseConfirmHtml(confirmHtml);
+      let pg=null;
+      if(!cg||cg.some(g=>!g.name)){
+        setStatus("デッキシートからカード名を取得中…");
+        const printHtml=await fetchHtml(printUrl,setStatus);
+        pg=printHtml?parsePrintHtml(printHtml):null;
+      }
+      if(cg) cards=groupsToCards(mergeNames(cg,pg));
+      else if(pg) cards=groupsToCards(pg);
+    }
+    if(cards&&cards.length){
+      const withImg=cards.filter(c=>c.img).length;
+      startGame(cards, withImg?`${cards.length}枚読み込み（画像あり: ${withImg}枚）`:`${cards.length}枚読み込みました`);
+    }else{
+      setError("公式サイトからデッキを取得できませんでした。コードの綴りを確認するか、少し時間をおいて再度お試しください（経由プロキシが混雑している場合があります）。内蔵デッキ・テキスト入力もご利用いただけます。");
+    }
+  } finally {
+    ui.loading=false; syncSetupCtl();
+    const el=document.getElementById("status"); if(el) el.innerHTML="";
+  }
+}
+
+function setError(msg){ ui.error=msg; const el=document.getElementById("err"); if(el) el.textContent=msg; }
+function syncSetupCtl(){
+  const b=document.getElementById("loadbtn");
+  if(b){ b.disabled=ui.loading; b.textContent=ui.loading?"読み込み中…":"デッキコードを読み込む"; }
+}
+
+/* ---------- ゲーム操作 ---------- */
+function gameSetup(){
+  mutate(z=>{
+    const all=[...z.deck,...z.hand,...z.trash,...z.lost,
+      ...z.prizes.map(p=>p.card),
+      ...z.field.flatMap(s=>s?s.stack:[]),
+      ...(z.stadium?[z.stadium]:[])];
+    const deck=shuffleArr(all);
+    z.hand=deck.slice(0,7);
+    z.hand.forEach(c=>justAdded.add(c.uid));
+    z.prizes=deck.slice(7,13).map(card=>({card,faceUp:false}));
+    z.deck=deck.slice(13);
+    z.trash=[];z.lost=[];z.field=emptyField();z.stadium=null;
+  },"対戦準備：7枚ドロー＋サイド6枚");
+}
+function mulligan(){
+  mutate(z=>{
+    z.deck=shuffleArr([...z.deck,...z.hand]);
+    z.hand=z.deck.slice(0,7);
+    z.hand.forEach(c=>justAdded.add(c.uid));
+    z.deck=z.deck.slice(7);
+  },"引き直しました");
+}
+function draw(n){
+  mutate(z=>{
+    for(let i=0;i<n&&z.deck.length;i++){const c=z.deck.shift();justAdded.add(c.uid);z.hand.push(c);}
+  },n===1?"1枚引きました":`${n}枚引きました`);
+}
+function professor(){
+  mutate(z=>{
+    z.trash.push(...z.hand);z.hand=[];
+    for(let i=0;i<7&&z.deck.length;i++){const c=z.deck.shift();justAdded.add(c.uid);z.hand.push(c);}
+  },"博士の研究：手札をトラッシュして7枚");
+}
+function shuffleDeck(){ mutate(z=>{z.deck=shuffleArr(z.deck);},"山札をシャッフルしました"); }
+function allToDeck(){
+  mutate(z=>{
+    const all=[...z.deck,...z.hand,...z.trash,...z.lost,
+      ...z.prizes.map(p=>p.card),
+      ...z.field.flatMap(s=>s?s.stack:[]),
+      ...(z.stadium?[z.stadium]:[])];
+    z.deck=shuffleArr(all);
+    z.hand=[];z.trash=[];z.lost=[];z.prizes=[];z.field=emptyField();z.stadium=null;
+  },"すべて山札に戻しました");
+}
+
+function findCard(from,uid){
+  if(from==="prize") return (Z.prizes.find(p=>p.card.uid===uid)||{}).card;
+  if(from==="stadium") return Z.stadium;
+  return (Z[from]||[]).find(c=>c.uid===uid);
+}
+function removeFrom(z,from,uid){
+  const pull=(arr)=>{const i=arr.findIndex(c=>c.uid===uid);return i>=0?arr.splice(i,1)[0]:null;};
+  if(from==="hand")return pull(z.hand);
+  if(from==="trash")return pull(z.trash);
+  if(from==="lost")return pull(z.lost);
+  if(from==="deck")return pull(z.deck);
+  if(from==="prize"){const i=z.prizes.findIndex(p=>p.card.uid===uid);return i>=0?z.prizes.splice(i,1)[0].card:null;}
+  if(from==="stadium"){const c=z.stadium;z.stadium=null;return c;}
+  return null;
+}
+function moveCard(from,uid,to){
+  mutate(z=>{
+    const c=removeFrom(z,from,uid);
+    if(!c)return;
+    if(to==="hand"){justAdded.add(c.uid);z.hand.push(c);}
+    else if(to==="trash")z.trash.push(c);
+    else if(to==="lost")z.lost.push(c);
+    else if(to==="deckTop")z.deck.unshift(c);
+    else if(to==="deckBottom")z.deck.push(c);
+    else if(to==="stadium"){if(z.stadium)z.trash.push(z.stadium);z.stadium=c;}
+  });
+  ui.sheet=null; renderOverlay();
+}
+function startTarget(action,from,uid){
+  const card=findCard(from,uid);
+  if(!card)return;
+  ui.target={action,from,uid,name:card.name};
+  ui.sheet=null; ui.modal=null;
+  renderPlay(); renderOverlay();
+  toast(action==="attach"?"つける先を選んでください":action==="evolve"?"重ねる先を選んでください":"出す場所を選んでください");
+}
+function tapSlot(idx){
+  if(ui.target){
+    const {action,from,uid}=ui.target;
+    mutate(z=>{
+      const slot=z.field[idx];
+      if(action==="play"){
+        if(slot)return;
+        const c=removeFrom(z,from,uid);
+        if(c)z.field[idx]={stack:[c],damage:0};
+      }else{
+        if(!slot)return;
+        const c=removeFrom(z,from,uid);
+        if(!c)return;
+        if(action==="attach")slot.stack.push(c);
+        if(action==="evolve")slot.stack.unshift(c);
+      }
+    });
+    ui.target=null; renderPlay(); renderOverlay();
+    return;
+  }
+  if(Z.field[idx]){ ui.sheet={kind:"slot",idx}; renderOverlay(); }
+}
+function slotAct(idx,act){
+  mutate(z=>{
+    const s=z.field[idx]; if(!s)return;
+    if(act==="dmg+")s.damage+=10;
+    if(act==="dmg-")s.damage=Math.max(0,s.damage-10);
+    if(act==="dmg0")s.damage=0;
+    if(act==="swap"){const b=z.field[0];z.field[0]=z.field[idx];z.field[idx]=b;}
+    if(act==="topToHand"){const c=s.stack.shift();if(c){justAdded.add(c.uid);z.hand.push(c);}if(!s.stack.length)z.field[idx]=null;}
+    if(act==="topToTrash"){const c=s.stack.shift();if(c)z.trash.push(c);if(!s.stack.length)z.field[idx]=null;}
+    if(act==="allToTrash"){z.trash.push(...s.stack);z.field[idx]=null;}
+    if(act==="allToHand"){s.stack.forEach(c=>justAdded.add(c.uid));z.hand.push(...s.stack);z.field[idx]=null;}
+    if(act==="allToLost"){z.lost.push(...s.stack);z.field[idx]=null;}
+    if(act==="allToDeck"){z.deck.push(...s.stack);z.field[idx]=null;}
+  });
+  if(act==="swap"||act.startsWith("all")||act.startsWith("top")){ ui.sheet=null; renderOverlay(); }
+  else renderOverlay(); /* ダメカン増減はシートを開いたまま更新 */
+}
+function flipCoin(){
+  ui.modal="coin"; ui.coin={spinning:true,face:null};
+  renderOverlay();
+  setTimeout(()=>{
+    ui.coin={spinning:false,face:Math.random()<0.5?"オモテ":"ウラ"};
+    if(ui.modal==="coin") renderOverlay();
+  },900);
+}
+
+/* ---------- 描画 ---------- */
+function cardHTML(card,{small=false,attrs=""}={}){
+  const cls=`card ${small?"sm":""} ${card.img?"hasimg":""} ${justAdded.has(card.uid)?"new":""}`;
+  const img=card.img?`<img class="cimg" src="${esc(card.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.classList.add('noimg')">`:"";
+  return `<button class="${cls}" ${attrs} title="${esc(card.name)}">${img}
+    <span class="fb"><span class="cbar" style="background:${catColor[card.cat]||catColor.other}"></span>
+    <span class="cname">${esc(card.name)}</span>
+    <span class="ccat">${catLabel[card.cat]||catLabel.other}</span></span></button>`;
+}
+const backHTML=(small,attrs="")=>`<button class="card back ${small?"sm":""}" ${attrs}><span class="backmark">◆</span></button>`;
+
+function render(){
+  if(ui.screen==="setup") renderSetup();
+  else renderPlay();
+  renderOverlay();
+}
+
+function renderSetup(){
+  const app=document.getElementById("app");
+  const builtins=BUILTIN_DECKS.map((d,i)=>
+    `<button class="sbtn" data-a="builtin" data-i="${i}">${esc(d.label)}<span class="bicode">${esc(d.code)}</span></button>`).join("");
+  app.innerHTML=`
+  <div class="setup">
+    <p class="eyebrow">一人回しツール（非公式）</p>
+    <h1>ポケカ プレイ<br>シミュレータ</h1>
+    <p class="lede">公式デッキコードを読み込んで、ブラウザ上で1人回し。初動チェックやデッキ調整に。</p>
+    <div class="tabs">
+      <button class="tabbtn ${ui.tab==="code"?"on":""}" data-a="tab" data-t="code">デッキコード</button>
+      <button class="tabbtn ${ui.tab==="text"?"on":""}" data-a="tab" data-t="text">テキスト入力</button>
+    </div>
+    ${ui.tab==="code"?`
+      <input class="codein" id="codein" value="${esc(ui.deckCode)}" placeholder="gnHQgg-Yqya3d-nHLnHN" spellcheck="false" autocomplete="off">
+      <p class="note">ポケモンカード公式「デッキ構築」で発行されるコード（xxxxxx-xxxxxx-xxxxxx）。読み込むとカード画像も公式サイトから表示されます。</p>
+      <div class="row"><button class="btn gold" id="loadbtn" data-a="loadcode">デッキコードを読み込む</button></div>
+      <div class="status" id="status"></div>
+      <div class="builtin">
+        <p class="bihead">内蔵デッキ（通信不要）</p>
+        ${builtins}
+      </div>`
+    :`
+      <textarea id="textin" rows="9" placeholder="例：&#10;ポケモン (17)&#10;4 ヒトカゲ&#10;3 リザードンex&#10;…&#10;&#10;「枚数 カード名」の形式で1行ずつ">${esc(ui.deckText)}</textarea>
+      <div class="row">
+        <button class="btn gold" data-a="loadtext">デッキを読み込む</button>
+        <button class="btn" data-a="sampletext">サンプルを入れる</button>
+      </div>`}
+    <div class="errbox" id="err">${esc(ui.error)}</div>
+    <p class="credit">カード画像・デッキデータ：ポケモンカードゲーム公式サイトより表示<br>
+    ©Pokémon ©Nintendo/Creatures Inc./GAME FREAK inc.　個人のデッキ調整用ファンツールです。<br>
+    画像取得は外部プロキシを経由します。動作しない場合は時間をおいてお試しください。</p>
+  </div>`;
+  syncSetupCtl();
+}
+
+function renderPlay(){
+  if(!Z)return;
+  const app=document.getElementById("app");
+  const hot=ui.target?"hot":"";
+  const battle=Z.field[0];
+
+  const prizes=Z.prizes.length
+    ? Z.prizes.map((p,i)=>p.faceUp
+        ? cardHTML(p.card,{small:true,attrs:`data-a="prize" data-i="${i}"`})
+        : backHTML(true,`data-a="prize" data-i="${i}"`)).join("")
+    : `<span class="hint">未セット</span>`;
+
+  const battleHTML=battle
+    ? `<div class="slotwrap">${cardHTML(battle.stack[0],{attrs:`data-a="slot" data-i="0"`})}
+        ${battle.stack.length>1?`<span class="stackn">+${battle.stack.length-1}</span>`:""}
+        ${battle.damage>0?`<span class="dmg">${battle.damage}</span>`:""}</div>`
+    : `<button class="ph" data-a="slot" data-i="0">${ui.target?"ここに":""}</button>`;
+
+  const bench=[1,2,3,4,5].map(i=>{
+    const s=Z.field[i];
+    return s
+      ? `<div class="slotwrap">${cardHTML(s.stack[0],{small:true,attrs:`data-a="slot" data-i="${i}"`})}
+          ${s.stack.length>1?`<span class="stackn">+${s.stack.length-1}</span>`:""}
+          ${s.damage>0?`<span class="dmg">${s.damage}</span>`:""}</div>`
+      : `<button class="ph sm" data-a="slot" data-i="${i}"></button>`;
+  }).join("");
+
+  const hand=Z.hand.length
+    ? Z.hand.map(c=>cardHTML(c,{attrs:`data-a="hand" data-uid="${c.uid}"`})).join("")
+    : `<span class="hint">手札はありません</span>`;
+
+  app.innerHTML=`
+  <header class="topbar">
+    <span class="logo">PLAY SIM</span>
+    <div class="tb-actions">
+      <button class="btn xs" data-a="coin">コイン</button>
+      <button class="btn xs" data-a="undo">一手戻す</button>
+      <button class="btn xs" data-a="openmodal" data-m="menu">≡</button>
+    </div>
+  </header>
+  <main class="mat">
+    <section class="strip">
+      <div class="zone side"><span class="zlabel">サイド ${Z.prizes.length}</span><div class="prow">${prizes}</div></div>
+      <div class="zone stad"><span class="zlabel">スタジアム</span>
+        ${Z.stadium?cardHTML(Z.stadium,{small:true,attrs:`data-a="stadium"`}):`<div class="ph sm"></div>`}</div>
+    </section>
+    <section class="zone battle ${hot}"><span class="zlabel">バトル場</span>${battleHTML}</section>
+    <section class="zone bench ${hot}"><span class="zlabel">ベンチ</span><div class="brow">${bench}</div></section>
+    <section class="strip piles">
+      <button class="pile" data-a="openmodal" data-m="deck"><div class="minicard back"><span class="backmark">◆</span></div><span>山札 <b>${Z.deck.length}</b></span></button>
+      <button class="pile" data-a="openmodal" data-m="trash"><div class="minicard"></div><span>トラッシュ <b>${Z.trash.length}</b></span></button>
+      <button class="pile" data-a="openmodal" data-m="lost"><div class="minicard lost"></div><span>ロスト <b>${Z.lost.length}</b></span></button>
+    </section>
+  </main>
+  <footer class="handbar">
+    <div class="zlabel">手札 ${Z.hand.length}</div>
+    <div class="hand">${hand}</div>
+    <div class="actions">
+      <button class="btn gold" data-a="draw">山札を引く</button>
+      <button class="btn" data-a="prof">博士の研究</button>
+      <button class="btn" data-a="setup">対戦準備</button>
+      <button class="btn" data-a="mull">引き直し</button>
+      <button class="btn" data-a="shuf">シャッフル</button>
+    </div>
+    ${ui.target?`<div class="targetbar">「${esc(ui.target.name)}」の移動先をタップ
+      <button class="btn xs" data-a="canceltarget">キャンセル</button></div>`:""}
+  </footer>`;
+  justAdded.clear();
+}
+
+function sheetBtn(label,attrs,danger){ return `<button class="sbtn ${danger?"danger":""}" ${attrs}>${label}</button>`; }
+
+function renderOverlay(){
+  let old=document.getElementById("overlay");
+  if(old) old.remove();
+  if(!ui.sheet&&!ui.modal) return;
+  const wrap=document.createElement("div");
+  wrap.id="overlay";
+  let inner="";
+
+  if(ui.modal==="coin"){
+    const c=ui.coin||{};
+    wrap.innerHTML=`<div class="scrim center" data-a="scrim">
+      <div class="coinbox" data-stop="1">
+        <div class="coin ${c.spinning?"spinning":""}"><span>${c.spinning?"":(c.face==="オモテ"?"表":"裏")}</span></div>
+        <p class="coinres">${c.spinning?"…":esc(c.face||"")}</p>
+        <div class="row">
+          <button class="btn gold" data-a="coin">もう一度</button>
+          <button class="btn" data-a="close">閉じる</button>
+        </div>
+      </div></div>`;
+    document.body.appendChild(wrap); return;
+  }
+
+  if(ui.sheet){
+    const s=ui.sheet;
+    if(s.kind==="hand"||s.kind==="browse"){
+      const from=s.kind==="hand"?"hand":s.from;
+      const card=findCard(from,s.uid);
+      if(card){
+        inner+=`<p class="stitle">${esc(card.name)}</p>`;
+        inner+=sheetBtn("場に出す（バトル場／ベンチ）",`data-a="target" data-act="play" data-from="${from}" data-uid="${card.uid}"`);
+        inner+=sheetBtn("進化（上に重ねる）",`data-a="target" data-act="evolve" data-from="${from}" data-uid="${card.uid}"`);
+        inner+=sheetBtn("つける（下に重ねる）",`data-a="target" data-act="attach" data-from="${from}" data-uid="${card.uid}"`);
+        if(from==="hand"&&card.cat==="trainer")
+          inner+=sheetBtn("スタジアムに出す",`data-a="move" data-from="hand" data-uid="${card.uid}" data-to="stadium"`);
+        if(from!=="trash") inner+=sheetBtn("トラッシュ",`data-a="move" data-from="${from}" data-uid="${card.uid}" data-to="trash"`);
+        if(from!=="lost") inner+=sheetBtn("ロストゾーン",`data-a="move" data-from="${from}" data-uid="${card.uid}" data-to="lost"`);
+        if(from!=="hand") inner+=sheetBtn("手札へ",`data-a="move" data-from="${from}" data-uid="${card.uid}" data-to="hand"`);
+        if(from!=="deck") inner+=sheetBtn("山札の上に戻す",`data-a="move" data-from="${from}" data-uid="${card.uid}" data-to="deckTop"`);
+        inner+=sheetBtn("山札の下に戻す",`data-a="move" data-from="${from}" data-uid="${card.uid}" data-to="deckBottom"`);
+      }
+    }
+    else if(s.kind==="slot"&&Z.field[s.idx]){
+      const f=Z.field[s.idx];
+      inner+=`<p class="stitle">${esc(f.stack[0].name)}（${s.idx===0?"バトル場":"ベンチ"}）</p>`;
+      inner+=`<div class="dmgrow"><span>ダメカン</span>
+        <button class="btn xs" data-a="slotact" data-i="${s.idx}" data-act="dmg-">−10</button>
+        <b class="dmgnum">${f.damage}</b>
+        <button class="btn xs" data-a="slotact" data-i="${s.idx}" data-act="dmg+">＋10</button>
+        <button class="btn xs" data-a="slotact" data-i="${s.idx}" data-act="dmg0">0に</button></div>`;
+      if(s.idx!==0) inner+=sheetBtn("バトル場と入れ替え",`data-a="slotact" data-i="${s.idx}" data-act="swap"`);
+      else inner+=sheetBtn("にげる（ベンチと入れ替え）",`data-a="retreat"`);
+      inner+=sheetBtn("上の1枚を手札へ",`data-a="slotact" data-i="${s.idx}" data-act="topToHand"`);
+      inner+=sheetBtn("上の1枚をトラッシュ",`data-a="slotact" data-i="${s.idx}" data-act="topToTrash"`);
+      inner+=sheetBtn("まとめて手札へ",`data-a="slotact" data-i="${s.idx}" data-act="allToHand"`);
+      inner+=sheetBtn("まとめてトラッシュ（きぜつ）",`data-a="slotact" data-i="${s.idx}" data-act="allToTrash"`,true);
+      inner+=sheetBtn("まとめてロストへ",`data-a="slotact" data-i="${s.idx}" data-act="allToLost"`);
+      inner+=sheetBtn("まとめて山札の下へ",`data-a="slotact" data-i="${s.idx}" data-act="allToDeck"`);
+    }
+    else if(s.kind==="retreat"){
+      inner+=`<p class="stitle">入れ替えるベンチを選択</p>`;
+      [1,2,3,4,5].forEach(i=>{
+        if(Z.field[i]) inner+=sheetBtn(esc(Z.field[i].stack[0].name),`data-a="slotact" data-i="${i}" data-act="swap"`);
+      });
+    }
+    else if(s.kind==="prize"&&Z.prizes[s.idx]){
+      const p=Z.prizes[s.idx];
+      inner+=`<p class="stitle">サイド ${s.idx+1}枚目${p.faceUp?`：${esc(p.card.name)}`:""}</p>`;
+      inner+=sheetBtn("手札に加える",`data-a="move" data-from="prize" data-uid="${p.card.uid}" data-to="hand"`);
+      inner+=sheetBtn(p.faceUp?"裏に戻す":"表にして確認",`data-a="prizeflip" data-i="${s.idx}"`);
+    }
+    else if(s.kind==="stadium"&&Z.stadium){
+      inner+=`<p class="stitle">${esc(Z.stadium.name)}</p>`;
+      inner+=sheetBtn("トラッシュ",`data-a="move" data-from="stadium" data-uid="${Z.stadium.uid}" data-to="trash"`);
+      inner+=sheetBtn("手札に戻す",`data-a="move" data-from="stadium" data-uid="${Z.stadium.uid}" data-to="hand"`);
+    }
+    inner+=`<button class="sbtn cancel" data-a="close">閉じる</button>`;
+    wrap.innerHTML=`<div class="scrim" data-a="scrim"><div class="sheet" data-stop="1">${inner}</div></div>`;
+    document.body.appendChild(wrap); return;
+  }
+
+  /* モーダル */
+  if(ui.modal==="deck"){
+    const list=(ui.fromTop?Z.deck:[...Z.deck].reverse())
+      .slice(0,ui.viewCount==="all"?Z.deck.length:ui.viewCount)
+      .map(c=>cardHTML(c,{small:true,attrs:`data-a="browse" data-from="deck" data-uid="${c.uid}"`})).join("");
+    inner=`<div class="mhead"><b>山札表示（${Z.deck.length}）</b>
+      <div class="mctl">
+        <button class="btn xs" data-a="fliporder">${ui.fromTop?"↑上から":"↓下から"}</button>
+        <button class="btn xs" data-a="viewdec">−</button>
+        <span class="mono">${ui.viewCount==="all"?"all":ui.viewCount}</span>
+        <button class="btn xs" data-a="viewinc">＋</button>
+        <button class="btn xs" data-a="viewall">all</button>
+      </div></div>
+      <p class="mnote">※本来は見た後にシャッフルが必要な場合があります</p>
+      <div class="grid">${list||`<span class="hint">山札は空です</span>`}</div>
+      <div class="mfoot">
+        <button class="btn gold" data-a="shufclose">シャッフルして閉じる</button>
+        <button class="btn" data-a="close">そのまま閉じる</button>
+      </div>`;
+  }
+  else if(ui.modal==="trash"||ui.modal==="lost"){
+    const arr=Z[ui.modal];
+    const list=arr.map(c=>cardHTML(c,{small:true,attrs:`data-a="browse" data-from="${ui.modal}" data-uid="${c.uid}"`})).join("");
+    inner=`<div class="mhead"><b>${ui.modal==="trash"?"トラッシュ":"ロストゾーン"}（${arr.length}）</b></div>
+      ${ui.modal==="lost"?`<p class="mnote">※ロストのカードは通常戻せません（シミュレータ上は移動可）</p>`:""}
+      <div class="grid">${list||`<span class="hint">カードはありません</span>`}</div>
+      <div class="mfoot"><button class="btn" data-a="close">閉じる</button></div>`;
+  }
+  else if(ui.modal==="menu"){
+    inner=`<div class="mhead"><b>メニュー</b></div>
+      ${sheetBtn("すべて山札に戻す",`data-a="alltodeck"`)}
+      ${sheetBtn("7枚引く",`data-a="draw7"`)}
+      ${sheetBtn("デッキを入れ直す",`data-a="reset"`,true)}
+      <div class="mfoot"><button class="btn" data-a="close">閉じる</button></div>`;
+  }
+  wrap.innerHTML=`<div class="scrim" data-a="scrim"><div class="modal" data-stop="1">${inner}</div></div>`;
+  document.body.appendChild(wrap);
+}
+
+/* ---------- イベント ---------- */
+document.addEventListener("input",(e)=>{
+  if(e.target.id==="codein") ui.deckCode=e.target.value;
+  if(e.target.id==="textin") ui.deckText=e.target.value;
+});
+
+document.addEventListener("click",(e)=>{
+  const stop=e.target.closest("[data-stop]");
+  const el=e.target.closest("[data-a]");
+  if(!el){
+    /* シート/モーダルの外側（scrim直下）タップで閉じる */
+    return;
+  }
+  const a=el.dataset.a;
+  const i=el.dataset.i!==undefined?parseInt(el.dataset.i,10):null;
+
+  switch(a){
+    /* セットアップ */
+    case "tab": ui.tab=el.dataset.t; ui.error=""; renderSetup(); break;
+    case "loadcode": if(!ui.loading) loadFromCode(); break;
+    case "loadtext": loadFromText(); break;
+    case "sampletext": ui.deckText=SAMPLE_TEXT; renderSetup(); break;
+    case "builtin": loadBuiltin(i); break;
+    /* プレイ基本 */
+    case "draw": draw(1); break;
+    case "draw7": ui.modal=null; draw(7); break;
+    case "prof": professor(); break;
+    case "setup": gameSetup(); break;
+    case "mull": mulligan(); break;
+    case "shuf": shuffleDeck(); break;
+    case "undo": undo(); break;
+    case "alltodeck": ui.modal=null; allToDeck(); break;
+    case "reset": ui.modal=null; ui.sheet=null; Z=null; history=[]; ui.screen="setup"; render(); break;
+    case "coin": flipCoin(); break;
+    /* シート/モーダル開閉 */
+    case "openmodal": ui.modal=el.dataset.m; ui.sheet=null; renderOverlay(); break;
+    case "close": ui.modal=null; ui.sheet=null; renderOverlay(); break;
+    case "scrim": if(!stop){ if(ui.coin&&ui.coin.spinning) break; ui.modal=null; ui.sheet=null; renderOverlay(); } break;
+    /* カード操作 */
+    case "hand": ui.sheet={kind:"hand",uid:parseInt(el.dataset.uid,10)}; renderOverlay(); break;
+    case "browse": ui.sheet={kind:"browse",from:el.dataset.from,uid:parseInt(el.dataset.uid,10)}; ui.modal=null; renderOverlay(); break;
+    case "slot": tapSlot(i); break;
+    case "prize": ui.sheet={kind:"prize",idx:i}; renderOverlay(); break;
+    case "prizeflip": mutate(z=>{z.prizes[i].faceUp=!z.prizes[i].faceUp;}); ui.sheet=null; renderOverlay(); break;
+    case "stadium": ui.sheet={kind:"stadium"}; renderOverlay(); break;
+    case "retreat": ui.sheet={kind:"retreat"}; renderOverlay(); break;
+    case "target": startTarget(el.dataset.act,el.dataset.from,parseInt(el.dataset.uid,10)); break;
+    case "canceltarget": ui.target=null; renderPlay(); renderOverlay(); break;
+    case "move": moveCard(el.dataset.from,parseInt(el.dataset.uid,10),el.dataset.to); break;
+    case "slotact": slotAct(i,el.dataset.act); break;
+    /* 山札表示コントロール */
+    case "fliporder": ui.fromTop=!ui.fromTop; renderOverlay(); break;
+    case "viewdec": ui.viewCount=ui.viewCount==="all"?1:Math.max(1,ui.viewCount-1); renderOverlay(); break;
+    case "viewinc": ui.viewCount=ui.viewCount==="all"?1:Math.min(60,ui.viewCount+1); renderOverlay(); break;
+    case "viewall": ui.viewCount="all"; renderOverlay(); break;
+    case "shufclose": ui.modal=null; shuffleDeck(); break;
+  }
+});
+
+render();
+</script>
+</body>
+</html>
