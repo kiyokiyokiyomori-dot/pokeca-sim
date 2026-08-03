@@ -83,7 +83,29 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .stadbox{grid-area:stad}
 .prizebox{grid-area:prize}
 .deckcol{grid-area:deck;display:flex;flex-direction:column;gap:6px;min-width:0}
-.rbtn{padding:7px 2px;font-size:11px;border-radius:8px;width:100%}
+.rbtn{padding:7px 2px;font-size:11px;border-radius:8px;width:100%;white-space:normal;line-height:1.3}
+.fanwrap{position:relative;min-width:74px}
+.fanatt{position:absolute}
+.fanatt .card{box-shadow:0 1px 4px rgba(38,49,79,.28)}
+.fanrot{position:absolute;width:103px;height:74px}
+.fanrot .card{position:absolute;left:14.5px;top:-14.5px;transform:rotate(90deg);
+  box-shadow:0 1px 4px rgba(38,49,79,.28)}
+.fanmain{position:absolute;left:0;top:0;z-index:40}
+.abadges{position:absolute;top:-7px;left:-5px;display:flex;gap:2px;z-index:2;pointer-events:none}
+.ebadge{background:#F2B705;color:#4A3400;border:1.5px solid rgba(255,255,255,.85);border-radius:9px;
+  font-size:9px;font-weight:900;padding:1px 5px;box-shadow:0 1px 2px rgba(38,49,79,.35);white-space:nowrap}
+.tbadge{background:#5A6890;color:#fff;border:1.5px solid rgba(255,255,255,.85);border-radius:9px;
+  font-size:9px;font-weight:900;padding:1px 5px;box-shadow:0 1px 2px rgba(38,49,79,.35);white-space:nowrap}
+.attrow{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin-top:6px}
+.attmini{position:relative;width:26px;aspect-ratio:63/88;border-radius:3px;overflow:hidden;
+  border:1px solid var(--line);padding:0;background:#fff;box-shadow:0 1px 2px rgba(38,49,79,.2)}
+.attmini img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.attmini .afb{display:none;position:absolute;inset:0;color:#fff;font-size:11px;font-weight:900;
+  align-items:center;justify-content:center;pointer-events:none}
+.attmini.noai img{display:none}
+.attmini.noai .afb{display:flex}
+.stag{font-size:9px;font-weight:700;color:var(--mut);margin-left:6px;background:#EDF1FA;
+  border-radius:5px;padding:1px 5px;vertical-align:1px}
 .discardbox{grid-area:discard}
 .zone.battle{grid-area:battle}
 .pilebox{align-self:start;display:flex;flex-direction:column;align-items:center;gap:4px;
@@ -185,7 +207,7 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .sbtn.quick.blocked{opacity:.55}
 .sbtn.confirmyes{background:var(--gold);border-color:#CE9F3B;color:#3A2B05;text-align:center}
 .confmsg{font-size:13px;line-height:1.8;color:var(--ink);margin:0 4px 14px}
-.dmgrow{display:flex;align-items:center;gap:10px;background:#F2F5FC;border:1px solid var(--line2);
+.dmgrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#F2F5FC;border:1px solid var(--line2);
   border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:13px}
 .dmgnum{font-family:ui-monospace,monospace;font-size:16px;color:var(--goldtext);min-width:36px;text-align:center}
 .condsel{display:flex;gap:6px;flex-wrap:wrap;background:#F2F5FC;border:1px solid var(--line2);
@@ -197,10 +219,25 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .condbtn.on.slp{background:#3E6ED8}
 .condbtn.on.par{background:#C9A400}
 .condbtn.on.cnf{background:#D3548F}
-.stackrow{display:flex;justify-content:space-between;align-items:center;gap:8px;
+.sheet.slotsheet{display:flex;flex-direction:column}
+.sheetscroll{flex:1;min-height:0;overflow-y:auto;margin:2px 0 6px;-webkit-overflow-scrolling:touch}
+.ctrlrow{display:flex;align-items:center;gap:7px;overflow-x:auto;padding:2px 2px 8px;flex-shrink:0;-webkit-overflow-scrolling:touch}
+.ctrlrow .btn,.ctrlrow .condbtn{flex-shrink:0;white-space:nowrap}
+.ctrlrow .dmgnum{flex-shrink:0}
+.vdiv{width:1px;align-self:stretch;background:var(--line);flex-shrink:0;margin:0 3px}
+.stackbtns .btn{padding:6px 8px}
+.actstrip{display:flex;gap:7px;overflow-x:auto;padding:2px 2px 10px;flex-shrink:0;-webkit-overflow-scrolling:touch}
+.actstrip .btn{white-space:nowrap;flex-shrink:0}
+.btn.dgr{background:#FBE9E4;border-color:#E4A695;color:#9C3120}
+.ghead{font-size:11px;letter-spacing:.12em;color:var(--goldtext);margin:8px 2px 6px}
+.gsub{font-size:10px;color:var(--mut);margin:4px 2px 4px}
+.seq{display:inline-flex;min-width:18px;height:18px;border-radius:50%;background:var(--navy);color:#fff;
+  font-size:10px;font-weight:800;align-items:center;justify-content:center;margin-right:6px;padding:0 4px}
+.tthumb{width:30px;aspect-ratio:63/88;object-fit:cover;border-radius:4px;vertical-align:-9px;margin-right:8px;border:1px solid var(--line2)}
+.stackrow{display:flex;flex-direction:column;align-items:stretch;gap:6px;
   background:#F2F5FC;border:1px solid var(--line2);border-radius:10px;padding:8px 10px;margin-bottom:6px}
 .stackname{font-size:12px;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.stackbtns{display:flex;gap:6px;flex-shrink:0}
+.stackbtns{display:flex;gap:6px;flex-wrap:wrap}
 .modal .mhead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px}
 .mhead b{color:#1C2540}
 .mnote{font-size:11px;color:var(--mut);margin:0 0 8px}
@@ -812,6 +849,9 @@ function stackAct(idx,k,to){
     const s=z.field[idx]; if(!s||!s.stack[k])return;
     const c=s.stack.splice(k,1)[0];
     if(to==="hand"){justAdded.add(c.uid);z.hand.push(c);}
+    else if(to==="deck")z.deck.push(c);       /* 山札の下へ */
+    else if(to==="deckTop")z.deck.unshift(c); /* 山札の上へ */
+    else if(to==="lost")z.lost.push(c);
     else z.trash.push(c);
     if(!s.stack.length)z.field[idx]=null;
   });
@@ -822,6 +862,8 @@ function slotAct(idx,act){
   mutate(z=>{
     const s=z.field[idx]; if(!s)return;
     if(act==="dmg+")s.damage+=10;
+    if(act==="dmg50")s.damage+=50;
+    if(act==="dmg100")s.damage+=100;
     if(act==="dmg-")s.damage=Math.max(0,s.damage-10);
     if(act==="dmg0")s.damage=0;
     if(act==="swap"){
@@ -834,6 +876,7 @@ function slotAct(idx,act){
     if(act==="allToHand"){s.stack.forEach(c=>justAdded.add(c.uid));z.hand.push(...s.stack);z.field[idx]=null;}
     if(act==="allToLost"){z.lost.push(...s.stack);z.field[idx]=null;}
     if(act==="allToDeck"){z.deck.push(...s.stack);z.field[idx]=null;}
+    if(act==="allToDeckTop"){z.deck.unshift(...s.stack);z.field[idx]=null;}
   });
   if(act==="swap"||act.startsWith("all")||act.startsWith("top")){ ui.sheet=null; renderOverlay(); }
   else renderOverlay(); /* ダメカン増減はシートを開いたまま更新 */
@@ -922,19 +965,53 @@ function renderPlay(){
     if(c.s==="cnf")a.push('<span class="cbadge cnf">乱</span>');
     return a.length?`<span class="condrow">${a.join("")}</span>`:"";
   };
+  /* 重なりの内訳：ポケモン=進化元、それ以外=ついているカード */
+  const attOf=(sl)=>sl?sl.stack.slice(1).filter(c=>c.cat!=="pokemon"):[];
+  const bAtts=attOf(battle);
+  /* どうぐ等=縦向き／エネルギー=横向き。縦は縦どうし・横は横どうしで重ねる */
+  const bEne=bAtts.filter(c=>c.cat==="energy");
+  const bTool=bAtts.filter(c=>c.cat!=="energy");
+  /* ポケモンは常に中央固定（74×104のアンカー）。
+     どうぐ=左側に縦向きのまま、エネルギー=右側に横向きで、アンカーからはみ出して重ねる */
+  /* ポケモン(74×104・中心y=52)を軸に、どうぐ=左／エネ=右へ同じ量だけはみ出す左右対称。
+     各グループの縦の中心もポケモン中心に合わせて上下対称に広がる */
+  const OV=36;                                  /* 左右のはみ出し量（対称） */
+  const EYS=14, TVS=16;                         /* グループ内の1枚ごとのずらし */
+  const eH=bEne.length?74+(bEne.length-1)*EYS:0;
+  const tH=bTool.length?104+(bTool.length-1)*TVS:0;
+  const eTop0=Math.round(52-eH/2);
+  const tTop0=Math.round(52-tH/2);
+  const EXL=OV-29;                              /* 回転カード(幅103)の右はみ出しがOVになる左位置 */
   const battleHTML=battle
-    ? `<div class="slotwrap">${cardHTML(battle.stack[0],{attrs:`data-a="slot" data-i="0"`})}
-        ${battle.stack.length>1?`<span class="stackn">+${battle.stack.length-1}</span>`:""}
-        ${battle.damage>0?`<span class="dmg">${battle.damage}</span>`:""}
-        ${condBadges(battle)}</div>`
+    ? `<div class="fanwrap" style="width:74px;height:104px">
+        ${bEne.map((c,i)=>`<div class="fanrot" style="left:${EXL}px;top:${eTop0+i*EYS}px;z-index:${5+i}">
+          ${cardHTML(c,{attrs:`data-a="slot" data-i="0"`})}</div>`).join("")}
+        ${bTool.map((c,i)=>`<div class="fanatt" style="left:${-OV}px;top:${tTop0+i*TVS}px;z-index:${20+bTool.length-i}">
+          ${cardHTML(c,{attrs:`data-a="slot" data-i="0"`})}</div>`).join("")}
+        <div class="fanmain">
+          ${cardHTML(battle.stack[0],{attrs:`data-a="slot" data-i="0"`})}
+          ${(bEne.length||bTool.length)?`<span class="abadges">
+            ${bEne.length?`<span class="ebadge">エ${bEne.length}</span>`:""}
+            ${bTool.length?`<span class="tbadge">ど${bTool.length>1?bTool.length:""}</span>`:""}
+          </span>`:""}
+          ${battle.damage>0?`<span class="dmg">${battle.damage}</span>`:""}
+          ${condBadges(battle)}
+        </div>
+      </div>`
     : `<button class="ph" data-a="slot" data-i="0">${ui.target?"ここに":""}</button>`;
 
   const benchCell=(i)=>{
-    const s=Z.field[i];
-    const innerB=s
-      ? `<div class="slotwrap">${cardHTML(s.stack[0],{small:true,attrs:`data-a="slot" data-i="${i}"`})}
-          ${s.stack.length>1?`<span class="stackn">+${s.stack.length-1}</span>`:""}
-          ${s.damage>0?`<span class="dmg">${s.damage}</span>`:""}</div>`
+    const sl=Z.field[i];
+    const atts=attOf(sl);
+    const en=atts.filter(c=>c.cat==="energy").length;
+    const tl=atts.filter(c=>c.cat==="trainer").length;
+    const innerB=sl
+      ? `<div class="slotwrap">${cardHTML(sl.stack[0],{small:true,attrs:`data-a="slot" data-i="${i}"`})}
+          ${(en||tl)?`<span class="abadges">
+            ${en?`<span class="ebadge">エ${en}</span>`:""}
+            ${tl?`<span class="tbadge">ど${tl>1?tl:""}</span>`:""}
+          </span>`:""}
+          ${sl.damage>0?`<span class="dmg">${sl.damage}</span>`:""}</div>`
       : `<button class="ph sm" data-a="slot" data-i="${i}"></button>`;
     return `<div class="bcell">${innerB}</div>`;
   };
@@ -954,6 +1031,7 @@ function renderPlay(){
         ${supBlocked()
           ? `<button class="chip used" data-a="toggles">サポ 不可</button>`
           : `<button class="chip ${Z.sUsed?"used":""}" data-a="toggles">サポ ${Z.sUsed?"✕":"○"}</button>`}
+        <button class="btn xs gold" data-a="nextturn">次の番へ</button>
       </div>${supBlocked()?`<div class="prepnote">先攻の最初の番：サポートとワザは使えません</div>`:""}`;
 
   const actionBar=prep
@@ -963,7 +1041,7 @@ function renderPlay(){
         <button class="btn" data-a="draw" title="相手がマリガンした時など">追加手札を引く</button>
       </div>`
     : `<div class="actions">
-        <button class="btn gold" data-a="nextturn">次の番へ</button>
+        <button class="btn gold" data-a="drawmenu">手札を引く</button>
         <button class="btn" data-a="handback">手札を全て山札に戻す</button>
         <button class="btn ${supBlocked()?"dim":""}" data-a="lillie">リーリエの決心</button>
         <button class="btn ${supBlocked()?"dim":""}" data-a="prof">博士の研究</button>
@@ -990,7 +1068,6 @@ function renderPlay(){
       <button class="pilebox deckbox" data-a="openmodal" data-m="deck">
         <span class="plabel">山札</span><div class="minicard back"></div><b>${Z.deck.length}</b>
       </button>
-      <button class="btn rbtn" data-a="drawmenu">引く</button>
       <button class="btn rbtn" data-a="openmodal" data-m="deck">見る</button>
       <button class="btn rbtn" data-a="shuf">混ぜる</button>
     </div>
@@ -1091,39 +1168,61 @@ function renderOverlay(){
     }
     else if(s.kind==="slot"&&Z.field[s.idx]){
       const f=Z.field[s.idx];
-      inner+=zoomHTML(f.stack[0]);
-      inner+=`<p class="stitle">${esc(f.stack[0].name)}（${s.idx===0?"バトル場":"ベンチ"}）</p>`;
-      inner+=`<div class="dmgrow"><span>ダメカン</span>
+      const top=f.stack[0];
+      /* つけた順の通し番号（進化元は対象外） */
+      const seqOf={}; let seq=0;
+      f.stack.forEach((c,idx)=>{ if(idx>0&&c.cat!=="pokemon") seqOf[c.uid]=++seq; });
+      const enes=[],tools=[],evos=[];
+      f.stack.forEach((c,idx)=>{ if(idx===0)return;
+        if(c.cat==="energy")enes.push([c,idx]);
+        else if(c.cat==="pokemon")evos.push([c,idx]);
+        else tools.push([c,idx]); });
+      const rows=(list,numbered)=>list.map(([c,idx])=>`
+        <div class="stackrow"><span class="stackname">${numbered?`<span class="seq">${seqOf[c.uid]}</span>`:""}${esc(c.name)}</span>
+          <span class="stackbtns">
+            <button class="btn xs" data-a="stackact" data-i="${s.idx}" data-k="${idx}" data-to="hand">手札</button>
+            <button class="btn xs" data-a="stackact" data-i="${s.idx}" data-k="${idx}" data-to="deckTop">山札↑</button>
+            <button class="btn xs" data-a="stackact" data-i="${s.idx}" data-k="${idx}" data-to="deck">山札↓</button>
+            <button class="btn xs" data-a="stackact" data-i="${s.idx}" data-k="${idx}" data-to="trash">トラッシュ</button>
+            <button class="btn xs" data-a="stackact" data-i="${s.idx}" data-k="${idx}" data-to="lost">ロスト</button>
+          </span></div>`).join("");
+
+      /* --- 上部固定：タイトル＋ダメカン＋状態異常＋操作（横スクロール） --- */
+      inner+=`<p class="stitle">${top.img?`<img class="tthumb" src="${esc(top.img)}" alt="" referrerpolicy="no-referrer">`:""}${esc(top.name)}（${s.idx===0?"バトル場":"ベンチ"}）</p>`;
+      const cd=f.cond||{};
+      const cb=(key,cls,label,on)=>`<button class="condbtn ${cls} ${on?"on":""}" data-a="cond" data-i="0" data-c="${key}">${label}</button>`;
+      inner+=`<div class="ctrlrow">
+        <button class="btn xs" data-a="slotact" data-i="${s.idx}" data-act="dmg0">0に</button>
         <button class="btn xs" data-a="slotact" data-i="${s.idx}" data-act="dmg-">−10</button>
         <b class="dmgnum">${f.damage}</b>
         <button class="btn xs" data-a="slotact" data-i="${s.idx}" data-act="dmg+">＋10</button>
-        <button class="btn xs" data-a="slotact" data-i="${s.idx}" data-act="dmg0">0に</button></div>`;
-      if(f.stack.length>1){
-        inner+=`<p class="mnote">重なっているカード（個別に操作できます）</p>`;
-        f.stack.slice(1).forEach((c,j)=>{
-          inner+=`<div class="stackrow"><span class="stackname">${esc(c.name)}</span>
-            <span class="stackbtns">
-              <button class="btn xs" data-a="stackact" data-i="${s.idx}" data-k="${j+1}" data-to="hand">手札</button>
-              <button class="btn xs" data-a="stackact" data-i="${s.idx}" data-k="${j+1}" data-to="trash">トラッシュ</button>
-            </span></div>`;
-        });
-      }
+        <button class="btn xs" data-a="slotact" data-i="${s.idx}" data-act="dmg50">＋50</button>
+        <button class="btn xs" data-a="slotact" data-i="${s.idx}" data-act="dmg100">＋100</button>
+      </div>`;
       if(s.idx===0){
-        const cd=f.cond||{};
-        const cb=(key,cls,label,on)=>`<button class="condbtn ${cls} ${on?"on":""}" data-a="cond" data-i="0" data-c="${key}">${label}</button>`;
-        inner+=`<div class="condsel"><span>状態異常</span>
+        inner+=`<div class="ctrlrow">
           ${cb("p","poi","どく",cd.p)}${cb("b","brn","やけど",cd.b)}
           ${cb("slp","slp","ねむり",cd.s==="slp")}${cb("par","par","マヒ",cd.s==="par")}${cb("cnf","cnf","こんらん",cd.s==="cnf")}
         </div>`;
       }
-      if(s.idx!==0) inner+=sheetBtn("バトル場と入れ替え",`data-a="slotact" data-i="${s.idx}" data-act="swap"`);
-      else inner+=sheetBtn("にげる（ベンチと入れ替え）",`data-a="retreat"`);
-      inner+=sheetBtn("上の1枚を手札へ",`data-a="slotact" data-i="${s.idx}" data-act="topToHand"`);
-      inner+=sheetBtn("上の1枚をトラッシュ",`data-a="slotact" data-i="${s.idx}" data-act="topToTrash"`);
-      inner+=sheetBtn("まとめて手札へ",`data-a="slotact" data-i="${s.idx}" data-act="allToHand"`);
-      inner+=sheetBtn("まとめてトラッシュ（きぜつ）",`data-a="slotact" data-i="${s.idx}" data-act="allToTrash"`,true);
-      inner+=sheetBtn("まとめてロストへ",`data-a="slotact" data-i="${s.idx}" data-act="allToLost"`);
-      inner+=sheetBtn("まとめて山札の下へ",`data-a="slotact" data-i="${s.idx}" data-act="allToDeck"`);
+      inner+=`<div class="actstrip">
+        ${s.idx===0
+          ? `<button class="btn xs" data-a="retreat">にげる</button>`
+          : `<button class="btn xs" data-a="slotact" data-i="${s.idx}" data-act="swap">バトル場と入れ替え</button>`}
+        <button class="btn xs dgr" data-a="slotact" data-i="${s.idx}" data-act="allToTrash">きぜつ</button>
+        <button class="btn xs" data-a="slotact" data-i="${s.idx}" data-act="allToHand">すべて手札へ</button>
+        <button class="btn xs" data-a="slotact" data-i="${s.idx}" data-act="allToDeckTop">すべて山札↑へ</button>
+        <button class="btn xs" data-a="slotact" data-i="${s.idx}" data-act="allToDeck">すべて山札↓へ</button>
+        <button class="btn xs" data-a="slotact" data-i="${s.idx}" data-act="allToLost">すべてロストへ</button>
+      </div>`;
+      /* --- 下スクロール：カテゴリー別の一覧 --- */
+      inner+=`<div class="sheetscroll">
+        ${(enes.length||tools.length)?`<p class="ghead">ついているカード（番号＝つけた順）</p>`:""}
+        ${enes.length?`<p class="gsub">エネルギー</p>${rows(enes,true)}`:""}
+        ${tools.length?`<p class="gsub">どうぐ・その他</p>${rows(tools,true)}`:""}
+        ${evos.length?`<p class="ghead">進化元</p>${rows(evos,false)}`:""}
+        ${(!enes.length&&!tools.length&&!evos.length)?`<p class="mnote">重なっているカードはありません</p>`:""}
+      </div>`;
     }
     else if(s.kind==="retreat"){
       inner+=`<p class="stitle">入れ替えるベンチを選択</p>`;
@@ -1132,24 +1231,27 @@ function renderOverlay(){
       });
     }
     else if(s.kind==="drawmenu"){
-      inner+=`<p class="stitle">山札を引く（枚数を選択）</p>`;
-      inner+=`<div class="drawrow">${[1,2,3,4,5,6].map(n=>
+      inner+=`<p class="stitle">手札を引く（枚数を選択）</p>`;
+      inner+=`<div class="drawrow">${[1,2,3,4,5,6,7,8,9,10].map(n=>
         `<button class="vchip" data-a="drawn" data-n="${n}">${n}</button>`).join("")}</div>`;
     }
     else if(s.kind==="stadium"&&Z.stadium){
-      inner+=zoomHTML(Z.stadium);
-      inner+=`<p class="stitle">${esc(Z.stadium.name)}</p>`;
-      inner+=sheetBtn("トラッシュ",`data-a="move" data-from="stadium" data-uid="${Z.stadium.uid}" data-to="trash"`);
-      inner+=sheetBtn("手札に戻す",`data-a="move" data-from="stadium" data-uid="${Z.stadium.uid}" data-to="hand"`);
+      const st=Z.stadium;
+      const mb=(label,to)=>`<button class="btn xs" data-a="move" data-from="stadium" data-uid="${st.uid}" data-to="${to}">${label}</button>`;
+      inner+=zoomHTML(st);
+      inner+=`<p class="stitle">${esc(st.name)}<span class="stcat">スタジアム</span></p>`;
+      inner+=`<span class="stackbtns" style="padding:2px 2px 10px">
+        ${mb("手札","hand")}${mb("山札↑","deckTop")}${mb("山札↓","deckBottom")}${mb("トラッシュ","trash")}${mb("ロスト","lost")}
+      </span>`;
     }
     inner+=`<button class="sbtn cancel" data-a="close">閉じる</button>`;
-    wrap.innerHTML=`<div class="scrim" data-a="scrim"><div class="sheet" data-stop="1">${inner}</div></div>`;
+    wrap.innerHTML=`<div class="scrim" data-a="scrim"><div class="sheet ${s.kind==="slot"?"slotsheet":""}" data-stop="1">${inner}</div></div>`;
     document.body.appendChild(wrap); return;
   }
 
   /* モーダル */
   if(ui.modal==="deck"){
-    const chips=[1,2,3,4,5,6,7,"all"].map(n=>
+    const chips=[1,2,3,4,5,6,7,8,9,10,"all"].map(n=>
       `<button class="vchip ${ui.viewCount===n?"on":""}" data-a="viewset" data-n="${n}">${n==="all"?"すべて":n}</button>`).join("");
     const picked=ui.viewCount!==null;
     const list=picked
