@@ -8,6 +8,8 @@
 <meta name="theme-color" content="#E7ECF6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" type="image/png" href="icon.png">
 <title>ポケカ プレイシミュレータ（非公式）</title>
 <style>
 :root{
@@ -73,6 +75,20 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .turnbar .gold{margin-left:auto}
 .prepnote{max-width:560px;width:100%;margin:0 auto;padding:0 14px 6px;
   color:#8A6410;font-size:12px;line-height:1.6}
+.oppbar{max-width:560px;width:100%;margin:0 auto 2px;padding:6px 14px 8px;display:flex;gap:10px;
+  align-items:center;overflow-x:auto;-webkit-overflow-scrolling:touch;
+  background:#FBEFEF;border-top:1px solid #EBC9C9;border-bottom:1px solid #EBC9C9}
+.opplabel{font-size:11px;font-weight:900;color:#A03A3A;letter-spacing:.15em;flex-shrink:0}
+.oppitem{display:flex;align-items:center;gap:4px;font-size:11px;color:#6B4A4A;white-space:nowrap;flex-shrink:0}
+.oppitem b{font-family:ui-monospace,monospace;font-size:13px;color:#3A2222;min-width:20px;text-align:center}
+.fhbox{background:#FFF3D1;border:1px solid #E0B75C;color:#6B4E0D;border-radius:10px;
+  padding:10px 12px;font-size:12px;margin:6px 0 10px;line-height:1.7}
+.fhp{font-family:ui-monospace,monospace;color:var(--goldtext);flex-shrink:0}
+.logrow{display:flex;gap:8px;align-items:baseline;font-size:12px;line-height:1.7;
+  border-bottom:1px dashed var(--line2);padding:5px 2px}
+.logt{font-family:ui-monospace,monospace;font-size:10px;color:var(--mut);flex-shrink:0;min-width:26px}
+/* バトル場のダメカンは中央下（逃げエネの表示と重ならない位置）へ */
+.fanmain .dmg{right:auto;left:50%;transform:translateX(-50%);bottom:-13px}
 
 /* ---- プレイマット（左=ロスト/サイド、中央=バトル場/ベンチ、右=山札/トラッシュ） ---- */
 .table{flex:1;display:grid;grid-template-columns:54px minmax(0,1fr) 54px;
@@ -279,7 +295,8 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .coinres{font-size:18px;font-weight:900;letter-spacing:.2em;color:var(--goldtext);margin:0}
 
 #toast{position:fixed;bottom:180px;left:50%;transform:translateX(-50%);background:#26314F;border:1px solid #26314F;
-  color:#F2F5FF;font-size:12px;padding:9px 16px;border-radius:99px;z-index:80;white-space:nowrap;
+  color:#F2F5FF;font-size:12px;padding:9px 16px;border-radius:14px;z-index:80;white-space:normal;
+  max-width:86vw;text-align:center;line-height:1.6;
   box-shadow:0 4px 14px rgba(24,32,58,.35);display:none}
 
 @media (prefers-reduced-motion: reduce){
@@ -518,11 +535,14 @@ const ui={
 const justAdded=new Set();
 let toastTimer=null;
 
-function toast(msg){
+const LOG=[];
+function toast(msg,ms){
+  LOG.unshift({t:(Z&&Z.turn)||0,m:msg});
+  if(LOG.length>300)LOG.pop();
   const el=document.getElementById("toast");
   el.textContent=msg; el.style.display="block";
   clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>{el.style.display="none";},1800);
+  toastTimer=setTimeout(()=>{el.style.display="none";},ms||1800);
 }
 
 function mutate(fn,label){
@@ -548,7 +568,8 @@ function startGame(cards,note){
   hand.forEach(c=>justAdded.add(c.uid));
   const prizes=deck.slice(7,13).map(card=>({card,faceUp:false}));
   Z={deck:deck.slice(13),hand,trash:[],lost:[],prizes,field:emptyField(),stadium:null,
-     turn:1,eUsed:false,sUsed:false,phase:"prep"};
+     turn:1,eUsed:false,sUsed:false,phase:"prep",first:null,waitDraw:false,
+     opp:{show:false,prize:6,hand:7,bench:0,dmg:0}};
   history=[]; ui.screen="play"; ui.sheet=null; ui.modal=null; ui.target=null;
   render();
   toast(note||`${cards.length}枚のデッキを読み込みました`);
@@ -651,7 +672,8 @@ function gameSetup(){
     z.prizes=deck.slice(7,13).map(card=>({card,faceUp:false}));
     z.deck=deck.slice(13);
     z.trash=[];z.lost=[];z.field=emptyField();z.stadium=null;
-    z.turn=1;z.eUsed=false;z.sUsed=false;z.phase="prep";
+    z.turn=1;z.eUsed=false;z.sUsed=false;z.phase="prep";z.first=null;z.waitDraw=false;
+    z.opp={show:(z.opp&&z.opp.show)||false,prize:6,hand:7,bench:0,dmg:0};
   },"対戦準備：手札7枚＋サイド6枚を配りました");
 }
 function mulligan(){
@@ -723,6 +745,19 @@ function startTarget(action,from,uid){
 }
 function tapSlot(idx){
   if(ui.target){
+    /* つけかえ：装着カードを別の場のポケモンへ */
+    if(ui.target.action==="attmove"){
+      const t=ui.target;
+      if(!Z.field[idx]){ toast("ポケモンのいる場所を選んでください"); return; }
+      mutate(z=>{
+        const src=z.field[t.src]; if(!src)return;
+        const k=src.stack.findIndex(c=>c.uid===t.uid); if(k<=0)return;
+        const c=src.stack.splice(k,1)[0];
+        z.field[idx].stack.push(c);
+      },"つけかえました");
+      ui.target=null; renderPlay(); renderOverlay();
+      return;
+    }
     const {action,from,uid}=ui.target;
     mutate(z=>{
       const slot=z.field[idx];
@@ -781,13 +816,49 @@ function runQuick(act,uid){
   ui.sheet=null; renderOverlay();
 }
 function supBlocked(){ return !!Z&&Z.phase==="battle"&&Z.first==="sen"&&Z.turn===1; }
+/* ポケモンチェック（番の間の自動処理・バトル場のみ）
+   どく=+10 ／ やけど=+20してコイン表なら回復 ／ ねむり=コイン表で回復 ／ マヒ=自動回復
+   ※こんらんはワザ宣言時の判定のため自動処理なし */
+function collectAllCards(z){
+  return [...z.deck,...z.hand,...z.trash,...z.lost,
+    ...z.prizes.filter(Boolean).map(p=>p.card),
+    ...z.field.flatMap(sl=>sl?sl.stack:[]),
+    ...(z.stadium?[z.stadium]:[])];
+}
+/* 初手7枚に「K枚入りのカード群」が1枚以上来る確率（超幾何・理論値） */
+function probAtLeastOne(N,K){
+  if(K<=0)return 0;
+  if(N<=7)return 1;
+  let miss=1;
+  for(let i=0;i<7;i++){ miss*=(N-K-i)/(N-i); if(miss<=0){miss=0;break;} }
+  return 1-miss;
+}
+function pokemonCheck(z){
+  const sl=z.field[0]; if(!sl||!sl.cond) return [];
+  const c=sl.cond, logs=[];
+  if(c.p){ sl.damage+=10; logs.push("どく+10"); }
+  if(c.b){
+    sl.damage+=20;
+    if(Math.random()<0.5){ c.b=false; logs.push("やけど+20→コイン表：回復"); }
+    else logs.push("やけど+20（コイン裏：継続）");
+  }
+  if(c.s==="slp"){
+    if(Math.random()<0.5){ c.s=null; logs.push("ねむり→コイン表：目覚めた"); }
+    else logs.push("ねむり（コイン裏：継続）");
+  }else if(c.s==="par"){
+    c.s=null; logs.push("マヒ：回復");
+  }
+  return logs;
+}
 function nextTurn(){
-  const c=Z.field[0]&&Z.field[0].cond;
-  const rem=(c&&(c.p||c.b||c.s))?"｜ポケモンチェックを忘れずに！":"";
+  let logs=[];
   mutate(z=>{
+    logs=pokemonCheck(z);
     z.turn++; z.eUsed=false; z.sUsed=false;
     if(z.deck.length){const d=z.deck.shift();justAdded.add(d.uid);z.hand.push(d);}
-  },`ターン${(Z.turn||0)+1}：1枚引きました${rem}`);
+  });
+  const msg=`ターン${Z.turn}：1枚引きました`+(logs.length?`｜ポケモンチェック：${logs.join("／")}`:"");
+  toast(msg,logs.length?3400:1800);
 }
 
 /* リーリエの決心：手札を山札に戻して切り6枚引く（自分のサイド残6枚なら8枚）。
@@ -1032,7 +1103,14 @@ function renderPlay(){
           ? `<button class="chip used" data-a="toggles">サポ 不可</button>`
           : `<button class="chip ${Z.sUsed?"used":""}" data-a="toggles">サポ ${Z.sUsed?"✕":"○"}</button>`}
         <button class="btn xs gold" data-a="nextturn">次の番へ</button>
-      </div>${supBlocked()?`<div class="prepnote">先攻の最初の番：サポートとワザは使えません</div>`:""}`;
+      </div>${supBlocked()?`<div class="prepnote">先攻の最初の番：サポートとワザは使えません</div>`:""}
+      ${Z.opp&&Z.opp.show?`<div class="oppbar">
+        <span class="opplabel">相手</span>
+        <span class="oppitem">サイド <button class="btn xs" data-a="opp" data-k="prize" data-d="-1">−</button><b>${Z.opp.prize}</b><button class="btn xs" data-a="opp" data-k="prize" data-d="1">＋</button></span>
+        <span class="oppitem">手札 <button class="btn xs" data-a="opp" data-k="hand" data-d="-1">−</button><b>${Z.opp.hand}</b><button class="btn xs" data-a="opp" data-k="hand" data-d="1">＋</button></span>
+        <span class="oppitem">ベンチ <button class="btn xs" data-a="opp" data-k="bench" data-d="-1">−</button><b>${Z.opp.bench}</b><button class="btn xs" data-a="opp" data-k="bench" data-d="1">＋</button></span>
+        <span class="oppitem">バトルダメ <button class="btn xs" data-a="opp" data-k="dmg" data-d="-10">−10</button><b>${Z.opp.dmg}</b><button class="btn xs" data-a="opp" data-k="dmg" data-d="10">＋10</button><button class="btn xs" data-a="opp" data-k="dmg" data-d="50">＋50</button><button class="btn xs" data-a="opp" data-k="dmg" data-d="-9999">0</button></span>
+      </div>`:""}`;
 
   const actionBar=prep
     ? `<div class="actions prepacts">
@@ -1100,6 +1178,18 @@ function sheetBtn(label,attrs,danger){ return `<button class="sbtn ${danger?"dan
 function renderOverlay(){
   let old=document.getElementById("overlay");
   if(old) old.remove();
+  /* 後攻：番開始のドロー待ちポップアップ */
+  if(!ui.sheet&&!ui.modal&&Z&&Z.phase==="battle"&&Z.waitDraw){
+    const wrap2=document.createElement("div");
+    wrap2.id="overlay";
+    wrap2.innerHTML=`<div class="scrim center"><div class="coinbox" data-stop="1">
+      <p class="stitle">あなたは後攻</p>
+      <p class="confmsg">相手の番が終わったら、カードを引いて自分の番を始めます。</p>
+      <button class="btn gold" data-a="koudraw">カードを引いて番を開始</button>
+    </div></div>`;
+    document.body.appendChild(wrap2);
+    return;
+  }
   if(!ui.sheet&&!ui.modal) return;
   const wrap=document.createElement("div");
   wrap.id="overlay";
@@ -1185,6 +1275,7 @@ function renderOverlay(){
             <button class="btn xs" data-a="stackact" data-i="${s.idx}" data-k="${idx}" data-to="deck">山札↓</button>
             <button class="btn xs" data-a="stackact" data-i="${s.idx}" data-k="${idx}" data-to="trash">トラッシュ</button>
             <button class="btn xs" data-a="stackact" data-i="${s.idx}" data-k="${idx}" data-to="lost">ロスト</button>
+            ${numbered?`<button class="btn xs gold" data-a="attmove" data-i="${s.idx}" data-uid="${c.uid}">移動</button>`:""}
           </span></div>`).join("");
 
       /* --- 上部固定：タイトル＋ダメカン＋状態異常＋操作（横スクロール） --- */
@@ -1203,6 +1294,7 @@ function renderOverlay(){
         inner+=`<div class="ctrlrow">
           ${cb("p","poi","どく",cd.p)}${cb("b","brn","やけど",cd.b)}
           ${cb("slp","slp","ねむり",cd.s==="slp")}${cb("par","par","マヒ",cd.s==="par")}${cb("cnf","cnf","こんらん",cd.s==="cnf")}
+          ${cd.s==="cnf"?`<button class="btn xs gold" data-a="confcheck">こんらん判定</button>`:""}
         </div>`;
       }
       inner+=`<div class="actstrip">
@@ -1227,8 +1319,22 @@ function renderOverlay(){
     else if(s.kind==="retreat"){
       inner+=`<p class="stitle">入れ替えるベンチを選択</p>`;
       [1,2,3,4,5].forEach(i=>{
-        if(Z.field[i]) inner+=sheetBtn(esc(Z.field[i].stack[0].name),`data-a="slotact" data-i="${i}" data-act="swap"`);
+        if(Z.field[i]) inner+=sheetBtn(esc(Z.field[i].stack[0].name),`data-a="retreatgo" data-i="${i}"`);
       });
+    }
+    else if(s.kind==="retreatcost"&&Z.field[s.idx]){
+      const sl=Z.field[s.idx];
+      const enes=[]; sl.stack.forEach((c,idx)=>{ if(idx>0&&c.cat==="energy")enes.push([c,idx]); });
+      inner+=`<p class="stitle">にげるコスト（${esc(sl.stack[0].name)}）</p>`;
+      inner+=`<p class="mnote">にげるコストのぶんエネルギーをトラッシュしたら「閉じる」</p>`;
+      if(enes.length){
+        enes.forEach(([c,idx])=>{
+          inner+=`<div class="stackrow"><span class="stackname">${esc(c.name)}</span>
+            <span class="stackbtns"><button class="btn xs dgr" data-a="stackact" data-i="${s.idx}" data-k="${idx}" data-to="trash">トラッシュ</button></span></div>`;
+        });
+      }else{
+        inner+=`<p class="hint">ついているエネルギーはありません</p>`;
+      }
     }
     else if(s.kind==="drawmenu"){
       inner+=`<p class="stitle">手札を引く（枚数を選択）</p>`;
@@ -1293,10 +1399,45 @@ function renderOverlay(){
       <div class="dcols">${col("lost","ロスト")}${col("trash","トラッシュ")}</div>
       <div class="mfoot"><button class="btn" data-a="close">閉じる</button></div>`;
   }
+  else if(ui.modal==="firsthand"){
+    const all=collectAllCards(Z);
+    const N=all.length;
+    const uniq={};
+    all.forEach(c=>{ if(!uniq[c.name])uniq[c.name]={count:0,cat:c.cat}; uniq[c.name].count++; });
+    if(!ui.fhSel){ ui.fhSel=new Set(Object.keys(uniq).filter(n=>uniq[n].cat==="pokemon")); }
+    const selM=[...ui.fhSel].reduce((a,n)=>a+(uniq[n]?uniq[n].count:0),0);
+    const hit=probAtLeastOne(N,selM)*100;
+    const chips=Object.keys(uniq).filter(n=>uniq[n].cat==="pokemon").map(n=>
+      `<button class="vchip ${ui.fhSel.has(n)?"on":""}" data-a="fhtog" data-name="${esc(n)}">${esc(n)} ×${uniq[n].count}</button>`).join("");
+    const rows=Object.entries(uniq)
+      .map(([n,v])=>({n,c:v.count,p:probAtLeastOne(N,v.count)*100}))
+      .sort((a,b)=>b.p-a.p)
+      .map(r=>`<div class="stackrow"><span class="stackname">${esc(r.n)}（${r.c}枚）</span><b class="fhp">${r.p.toFixed(1)}%</b></div>`).join("");
+    inner=`<div class="mhead"><b>初手シミュレーター（デッキ${N}枚・理論値）</b></div>
+      <p class="mnote">たね対象にするポケモンをタップで選択（マリガン率の計算対象）</p>
+      <div class="viewrow">${chips}</div>
+      <div class="fhbox">初手に選択ポケモンが来る確率 <b>${hit.toFixed(1)}%</b>　／　マリガン率 <b>${(100-hit).toFixed(1)}%</b></div>
+      <p class="mnote">各カードが初手7枚にある確率</p>
+      <div class="sheetscroll" style="max-height:38vh">${rows}</div>
+      <div class="mfoot"><button class="btn" data-a="close">閉じる</button></div>`;
+  }
+  else if(ui.modal==="log"){
+    const rows=LOG.length
+      ? LOG.map(l=>`<div class="logrow"><span class="logt">T${l.t}</span>${esc(l.m)}</div>`).join("")
+      : `<p class="hint">まだ操作がありません</p>`;
+    inner=`<div class="mhead"><b>操作ログ（新しい順）</b>
+      <button class="btn xs" data-a="logclear">クリア</button></div>
+      <div class="sheetscroll" style="max-height:60vh">${rows}</div>
+      <div class="mfoot"><button class="btn" data-a="close">閉じる</button></div>`;
+  }
   else if(ui.modal==="menu"){
     const item=(a,label,desc,danger)=>`<button class="sbtn ${danger?"danger":""}" data-a="${a}">
       ${label}${desc?`<span class="sdesc">${desc}</span>`:""}</button>`;
     inner=`<div class="mhead"><b>メニュー</b></div>
+      <p class="msec">ツール</p>
+      ${item("openfh","初手シミュレーター","初手7枚に来る確率を理論値で計算（マリガン率など）")}
+      ${item("opptoggle",Z.opp&&Z.opp.show?"一人二役カウンターを隠す":"一人二役カウンターを表示","相手のサイド・手札・ベンチ・ダメージを記録")}
+      ${item("openlog","操作ログ","この対戦の行動履歴を見る")}
       <p class="msec">リセット</p>
       ${item("setup","対戦準備からやり直す","全カードを山札に戻し、手札7枚＋サイド6枚を配り直す")}
       ${item("alltodeck","すべて山札に戻す","盤面・手札・サイドを山札に戻してシャッフル")}
@@ -1345,16 +1486,59 @@ document.addEventListener("click",(e)=>{
     case "undo": undo(); break;
     case "battlestart": {
       const f=Math.random()<0.5?"sen":"kou";
-      mutate(z=>{z.phase="battle";z.turn=1;z.eUsed=false;z.sUsed=false;z.first=f;},
-        f==="sen"?"あなたは先攻！（最初の番はサポート・ワザ不可）":"あなたは後攻！");
+      mutate(z=>{
+        z.phase="battle";z.turn=1;z.eUsed=false;z.sUsed=false;z.first=f;
+        if(f==="sen"){
+          if(z.deck.length){const d=z.deck.shift();justAdded.add(d.uid);z.hand.push(d);}
+          z.waitDraw=false;
+        }else{
+          z.waitDraw=true; /* 相手の番が先。ドローボタンで自分の番を開始 */
+        }
+      }, f==="sen"?"先攻！1枚引いて番スタート（サポート・ワザ不可）":"後攻！相手の番のあと、ドローして開始");
       break;
     }
+    case "koudraw":
+      mutate(z=>{
+        z.waitDraw=false;
+        if(z.deck.length){const d=z.deck.shift();justAdded.add(d.uid);z.hand.push(d);}
+      },"後攻1ターン目：1枚引きました");
+      break;
     case "alltodeck":
       askConfirm("すべてのカードを山札に戻してシャッフルします。","alltodeck");
       break;
     case "reset":
       askConfirm("デッキ選択画面に戻ります。現在の盤面は消えます。","reset");
       break;
+    case "openfh": ui.fhSel=null; ui.modal="firsthand"; renderOverlay(); break;
+    case "fhtog": {
+      const n=el.dataset.name;
+      if(ui.fhSel.has(n))ui.fhSel.delete(n); else ui.fhSel.add(n);
+      renderOverlay(); break;
+    }
+    case "openlog": ui.modal="log"; renderOverlay(); break;
+    case "logclear": LOG.length=0; renderOverlay(); break;
+    case "opptoggle": mutate(z=>{z.opp=z.opp||{show:false,prize:6,hand:7,bench:0,dmg:0};z.opp.show=!z.opp.show;}); ui.modal=null; renderOverlay(); break;
+    case "opp": {
+      const k=el.dataset.k, d=parseInt(el.dataset.d,10);
+      mutate(z=>{
+        const o=z.opp; if(!o)return;
+        o[k]=Math.max(0,(o[k]||0)+d);
+        if(k==="prize")o[k]=Math.min(6,o[k]);
+      });
+      break;
+    }
+    case "retreatgo": {
+      slotAct(i,"swap");
+      ui.sheet={kind:"retreatcost",idx:i};
+      renderOverlay();
+      toast("にげました。コスト分のエネルギーをトラッシュしてください");
+      break;
+    }
+    case "confcheck": {
+      if(Math.random()<0.5){ toast("こんらん判定：コイン表！ワザを使える"); }
+      else{ mutate(z=>{ if(z.field[0]) z.field[0].damage+=30; },"こんらん判定：コイン裏…ワザは失敗、自分に30ダメージ"); }
+      renderOverlay(); break;
+    }
     case "confirmok": {
       const act=ui.sheet&&ui.sheet.action;
       ui.sheet=null; ui.modal=null;
@@ -1394,12 +1578,23 @@ document.addEventListener("click",(e)=>{
     case "slotact": slotAct(i,el.dataset.act); break;
     /* 新機能：クイックコマンド・ターン・重ねカード・履歴 */
     case "quick": runQuick(el.dataset.act,parseInt(el.dataset.uid,10)); break;
-    case "nextturn": nextTurn(); break;
+    case "nextturn":
+      if(Z&&Z.waitDraw){toast("まず「カードを引いて番を開始」を押してください");break;}
+      nextTurn(); break;
     case "togglee": mutate(z=>{z.eUsed=!z.eUsed;}); break;
     case "toggles":
       if(supBlocked()){toast("先攻の最初の番はサポートを使えません");break;}
       mutate(z=>{z.sUsed=!z.sUsed;}); break;
     case "stackact": stackAct(i,parseInt(el.dataset.k,10),el.dataset.to); break;
+    case "attmove": {
+      const card=(Z.field[i]?.stack||[]).find(c=>c.uid===parseInt(el.dataset.uid,10));
+      if(!card)break;
+      ui.target={action:"attmove",src:i,uid:card.uid,name:card.name};
+      ui.sheet=null; ui.modal=null;
+      renderPlay(); renderOverlay();
+      toast("移動先の場のポケモンをタップ");
+      break;
+    }
     case "recent": ui.deckCode=el.dataset.code; loadFromCode(); break;
     case "draw6": drawTo6(); break;
     case "lillie":
