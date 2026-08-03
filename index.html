@@ -75,6 +75,29 @@ button{font-family:inherit;cursor:pointer;color:inherit}
 .turnbar .gold{margin-left:auto}
 .prepnote{max-width:560px;width:100%;margin:0 auto;padding:0 14px 6px;
   color:#8A6410;font-size:12px;line-height:1.6}
+.minibar{max-width:560px;width:calc(100% - 20px);margin:0 auto 6px;display:flex;gap:10px;align-items:center;
+  border-radius:12px;padding:9px 12px;font-size:11px;overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:nowrap}
+.minibar.mb-opp{background:#FBEFEF;border:1.5px solid #E3B8B8;color:#6B4A4A}
+.minibar.mb-me{background:#EAF1FB;border:1.5px solid #BFD2EE;color:#3C5478}
+.mb-who{font-weight:900;letter-spacing:.1em;flex-shrink:0}
+.minibar.mb-opp .mb-who{color:#A03A3A}
+.minibar.mb-me .mb-who{color:#2A4E8F}
+.mb-turn{background:#E3B34C;color:#3A2B05;border-radius:6px;font-size:9px;padding:1px 5px;margin-left:5px;vertical-align:1px}
+.mb-nums{flex-shrink:0}
+.mb-battle{display:flex;align-items:center;gap:5px;font-weight:700;flex-shrink:0}
+.mb-dmg{background:var(--red);color:#fff;border-radius:99px;padding:1px 7px;font-size:10px}
+.mb-flip{margin-left:auto;font-weight:900;flex-shrink:0}
+.sidechip{font-size:9px;font-weight:800;letter-spacing:.05em;border-radius:6px;padding:2px 7px;margin-left:9px;vertical-align:2px}
+.sidechip.me{background:#EAF1FB;color:#2A4E8F;border:1px solid #BFD2EE}
+.sidechip.op{background:#FBEFEF;color:#A03A3A;border:1px solid #E3B8B8}
+.sideB .zone{border-color:#DFB2B2}
+.sideB .zlabel{color:#B87F7F}
+.sideB .pilebox{border-color:#E3C4C4}
+.resumebox{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#FFF7E2;
+  border:1.5px solid #E0B75C;border-radius:12px;padding:12px 14px;margin:0 0 16px;font-size:12px;color:#6B4E0D}
+.resumetime{display:block;font-size:10px;color:#9A7B2E;margin-top:3px;font-weight:400}
+.forbbox{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#FBEFEF;
+  border:1.5px solid #E3B8B8;border-radius:12px;padding:12px 14px;margin:0 0 16px;font-size:12px;color:#A03A3A}
 .oppbar{max-width:560px;width:100%;margin:0 auto 2px;padding:6px 14px 8px;display:flex;gap:10px;
   align-items:center;overflow-x:auto;-webkit-overflow-scrolling:touch;
   background:#FBEFEF;border-top:1px solid #EBC9C9;border-bottom:1px solid #EBC9C9}
@@ -522,8 +545,15 @@ function groupsToCards(groups){
 }
 
 /* ---------- 状態 ---------- */
-let Z=null;
+let Z=null;                 /* 表示中サイドへの参照（既存コードはこのまま動く） */
+let G=null;                 /* 全体状態 {mode:1|2, view:"A"|"B", active:"A"|"B", sides:{A,B}} */
 let history=[];
+const SIDE_NAME={A:"自分",B:"相手"};
+const otherKey=(k)=>k==="A"?"B":"A";
+function syncZ(){ Z=G?G.sides[G.view]:null; }
+function autosave(){
+  if(G) store.set("autosave",{t:Date.now(),G});
+}
 const ui={
   screen:"setup", tab:"code",
   deckCode:"", deckText:"",
@@ -545,34 +575,58 @@ function toast(msg,ms){
   toastTimer=setTimeout(()=>{el.style.display="none";},ms||1800);
 }
 
-function mutate(fn,label){
-  const prev=snap(Z);
-  fn(Z);
+function pushHist(prev){
   history.push(prev);
   if(history.length>60) history.shift();
+}
+function mutate(fn,label){
+  const prev=snap(G);
+  fn(Z);
+  pushHist(prev);
+  autosave();
   if(label) toast(label);
   renderPlay(); renderOverlay();
 }
 function undo(){
   if(!history.length){ toast("戻せる操作がありません"); return; }
-  Z=history.pop();
+  G=history.pop(); syncZ();
   ui.sheet=null; ui.target=null;
+  autosave();
   toast("一手戻しました");
   renderPlay(); renderOverlay();
 }
 
 /* ---------- デッキ読み込み ---------- */
-function startGame(cards,note){
+function buildSide(cards){
   const deck=shuffleArr(cards);
   const hand=deck.slice(0,7);
   hand.forEach(c=>justAdded.add(c.uid));
   const prizes=deck.slice(7,13).map(card=>({card,faceUp:false}));
-  Z={deck:deck.slice(13),hand,trash:[],lost:[],prizes,field:emptyField(),stadium:null,
+  return {deck:deck.slice(13),hand,trash:[],lost:[],prizes,field:emptyField(),stadium:null,
      turn:1,eUsed:false,sUsed:false,phase:"prep",first:null,waitDraw:false,
      opp:{show:false,prize:6,hand:7,bench:0,dmg:0}};
-  history=[]; ui.screen="play"; ui.sheet=null; ui.modal=null; ui.target=null;
+}
+function startGame(cards,note){
+  G={mode:1,view:"A",active:"A",sides:{A:buildSide(cards),B:null}};
+  syncZ();
+  history=[]; ui.forB=false; ui.screen="play"; ui.sheet=null; ui.modal=null; ui.target=null;
+  autosave();
   render();
   toast(note||`${cards.length}枚のデッキを読み込みました`);
+}
+function startSideB(cards,note){
+  G.sides.B=buildSide(cards);
+  G.mode=2; G.view="B"; G.active="A";
+  syncZ();
+  history=[]; ui.forB=false; ui.screen="play"; ui.sheet=null; ui.modal=null; ui.target=null;
+  autosave();
+  render();
+  toast((note||"")+"｜相手デッキ準備OK。たねを出したら対戦開始");
+}
+/* 読み込み先の振り分け（通常＝自分／一人二役の追加読み込み＝相手） */
+function startLoaded(cards,note){
+  if(ui.forB&&G&&G.sides.A) startSideB(cards,note);
+  else startGame(cards,note);
 }
 
 async function loadBuiltin(i){
@@ -596,7 +650,7 @@ async function loadBuiltin(i){
 function loadFromText(){
   const cards=parseDeckText(ui.deckText);
   if(!cards.length){ setError("デッキを読み取れませんでした。「枚数 カード名」の形式で入力してください。"); return; }
-  startGame(cards);
+  startLoaded(cards);
 }
 
 function finishDeck(code,groups,fromCache,extraNote){
@@ -606,7 +660,7 @@ function finishDeck(code,groups,fromCache,extraNote){
     if(!fromCache) store.set("deckcache:"+code,{t:Date.now(),groups});
     pushRecent(code);
   }
-  startGame(cards,
+  startLoaded(cards,
     `${cards.length}枚読み込み${withImg?`（画像あり: ${withImg}枚）`:""}${fromCache?"〔保存済み〕":""}${extraNote||""}`);
 }
 
@@ -660,7 +714,30 @@ function syncSetupCtl(){
 }
 
 /* ---------- ゲーム操作 ---------- */
+function redealSide(z){
+  const all=[...z.deck,...z.hand,...z.trash,...z.lost,
+    ...z.prizes.filter(Boolean).map(p=>p.card),
+    ...z.field.flatMap(s=>s?s.stack:[]),
+    ...(z.stadium?[z.stadium]:[])];
+  const deck=shuffleArr(all);
+  z.hand=deck.slice(0,7);
+  z.hand.forEach(c=>justAdded.add(c.uid));
+  z.prizes=deck.slice(7,13).map(card=>({card,faceUp:false}));
+  z.deck=deck.slice(13);
+  z.trash=[];z.lost=[];z.field=emptyField();z.stadium=null;
+  z.turn=1;z.eUsed=false;z.sUsed=false;z.phase="prep";z.first=null;z.waitDraw=false;
+  z.opp={show:(z.opp&&z.opp.show)||false,prize:6,hand:7,bench:0,dmg:0};
+}
 function gameSetup(){
+  if(G&&G.mode===2){
+    const prev=snap(G);
+    redealSide(G.sides.A); redealSide(G.sides.B);
+    G.view="A"; G.active="A"; syncZ();
+    pushHist(prev); autosave();
+    toast("対戦準備：両者に手札7枚＋サイド6枚を配り直しました");
+    renderPlay(); renderOverlay();
+    return;
+  }
   mutate(z=>{
     const all=[...z.deck,...z.hand,...z.trash,...z.lost,
       ...z.prizes.filter(Boolean).map(p=>p.card),
@@ -850,6 +927,38 @@ function pokemonCheck(z){
   }
   return logs;
 }
+/* 2P：対戦開始（先攻をコインで決定→先攻側が1枚引いて開始） */
+function twoPlayerStart(){
+  const prev=snap(G);
+  const firstSide=Math.random()<0.5?"A":"B";
+  ["A","B"].forEach(k=>{
+    const z=G.sides[k];
+    z.phase="battle"; z.turn=1; z.eUsed=false; z.sUsed=false; z.waitDraw=false;
+    z.first=(k===firstSide)?"sen":"kou";
+  });
+  G.active=firstSide; G.view=firstSide; syncZ();
+  if(Z.deck.length){const d=Z.deck.shift();justAdded.add(d.uid);Z.hand.push(d);}
+  pushHist(prev); autosave();
+  renderPlay(); renderOverlay();
+  toast(`先攻は${SIDE_NAME[firstSide]}！1枚引いて番スタート（先攻T1はサポート・ワザ不可）`,2600);
+}
+/* 2P：次の番へ＝ポケモンチェック（両者）→手番交代→新手番が1枚ドロー */
+function nextTurn2(){
+  if(G.view!==G.active){ toast("手番側の画面から「次の番へ」を押してください"); return; }
+  const prev=snap(G);
+  const logs=[];
+  ["A","B"].forEach(k=>{
+    const l=pokemonCheck(G.sides[k]);
+    l.forEach(t=>logs.push(`${SIDE_NAME[k]}:${t}`));
+  });
+  G.active=otherKey(G.active);
+  G.view=G.active; syncZ();
+  Z.turn++; Z.eUsed=false; Z.sUsed=false;
+  if(Z.deck.length){const d=Z.deck.shift();justAdded.add(d.uid);Z.hand.push(d);}
+  pushHist(prev); autosave();
+  renderPlay(); renderOverlay();
+  toast(`${SIDE_NAME[G.active]}の番（ターン${Z.turn}）：1枚引きました`+(logs.length?`｜チェック：${logs.join("／")}`:""),logs.length?3600:2000);
+}
 function nextTurn(){
   let logs=[];
   mutate(z=>{
@@ -982,9 +1091,21 @@ function renderSetup(){
   const app=document.getElementById("app");
   const builtins=BUILTIN_DECKS.map((d,i)=>
     `<button class="sbtn" data-a="builtin" data-i="${i}">${esc(d.label)}<span class="bicode">${esc(d.code)}</span></button>`).join("");
+  const sv=store.get("autosave",null);
+  const resume=(sv&&sv.G&&!ui.forB)?`
+    <div class="resumebox">
+      <div><b>前回の続きがあります</b><span class="resumetime">${new Date(sv.t).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})} 保存${sv.G.mode===2?"・一人二役":""}</span></div>
+      <button class="btn gold" data-a="resume">再開する</button>
+    </div>`:"";
+  const forb=ui.forB?`
+    <div class="forbbox">
+      <b>相手デッキを選択中</b>（自分のデッキと盤面は保持されます）
+      <button class="btn xs" data-a="cancelforb">やめて戻る</button>
+    </div>`:"";
   app.innerHTML=`
   <div class="setup">
     <p class="eyebrow">一人回しツール（非公式）</p>
+    ${forb}${resume}
     <h1>ポケカ プレイ<br>シミュレータ</h1>
     <p class="lede">公式デッキコードを読み込んで、ブラウザ上で1人回し。初動チェックやデッキ調整に。</p>
     <div class="tabs">
@@ -1102,9 +1223,11 @@ function renderPlay(){
         ${supBlocked()
           ? `<button class="chip used" data-a="toggles">サポ 不可</button>`
           : `<button class="chip ${Z.sUsed?"used":""}" data-a="toggles">サポ ${Z.sUsed?"✕":"○"}</button>`}
-        <button class="btn xs gold" data-a="nextturn">次の番へ</button>
+        ${(!G||G.mode!==2||G.view===G.active)
+          ? `<button class="btn xs gold" data-a="nextturn">次の番へ</button>`
+          : `<button class="btn xs" data-a="flipview">手番側の画面へ</button>`}
       </div>${supBlocked()?`<div class="prepnote">先攻の最初の番：サポートとワザは使えません</div>`:""}
-      ${Z.opp&&Z.opp.show?`<div class="oppbar">
+      ${Z.opp&&Z.opp.show&&(!G||G.mode!==2)?`<div class="oppbar">
         <span class="opplabel">相手</span>
         <span class="oppitem">サイド <button class="btn xs" data-a="opp" data-k="prize" data-d="-1">−</button><b>${Z.opp.prize}</b><button class="btn xs" data-a="opp" data-k="prize" data-d="1">＋</button></span>
         <span class="oppitem">手札 <button class="btn xs" data-a="opp" data-k="hand" data-d="-1">−</button><b>${Z.opp.hand}</b><button class="btn xs" data-a="opp" data-k="hand" data-d="1">＋</button></span>
@@ -1126,17 +1249,32 @@ function renderPlay(){
         <button class="btn ${supBlocked()?"dim":""}" data-a="judge">ジャッジマン</button>
       </div>`;
 
+  let miniBar="";
+  if(G&&G.mode===2){
+    const ok=otherKey(G.view);
+    const o=G.sides[ok];
+    const me=ok==="A";
+    const ob=o.field[0];
+    const obName=ob?(ob.stack[0].name.length>6?ob.stack[0].name.slice(0,6)+"…":ob.stack[0].name):"—";
+    miniBar=`<button class="minibar ${me?"mb-me":"mb-opp"}" data-a="flipview">
+      <span class="mb-who">${SIDE_NAME[ok]}${G.active===ok?`<span class="mb-turn">手番</span>`:""}</span>
+      <span class="mb-nums">山札${o.deck.length}　サイド${o.prizes.filter(Boolean).length}　手札${o.hand.length}　ベンチ${o.field.slice(1).filter(Boolean).length}</span>
+      <span class="mb-battle">${obName}${ob&&ob.damage>0?`<b class="mb-dmg">${ob.damage}</b>`:""}</span>
+      <span class="mb-flip">⇅ 切替</span>
+    </button>`;
+  }
   app.innerHTML=`
   <header class="topbar">
-    <span class="logo">PLAY SIM</span>
+    <span class="logo">PLAY SIM${G&&G.mode===2?`<span class="sidechip ${G.view==="A"?"me":"op"}">${SIDE_NAME[G.view]}の盤面</span>`:""}</span>
     <div class="tb-actions">
       <button class="btn xs" data-a="coin">コイン</button>
       <button class="btn xs" data-a="undo">一手戻す</button>
       <button class="btn xs" data-a="openmodal" data-m="menu">≡</button>
     </div>
   </header>
+  ${miniBar}
   ${statusBar}
-  <main class="table">
+  <main class="table ${G&&G.mode===2&&G.view==="B"?"sideB":""}">
     <div class="pilebox stadbox">
       <span class="plabel">スタジアム</span>
       ${Z.stadium?cardHTML(Z.stadium,{small:true,attrs:`data-a="stadium"`}):`<div class="ph sm"></div>`}
@@ -1435,8 +1573,9 @@ function renderOverlay(){
       ${label}${desc?`<span class="sdesc">${desc}</span>`:""}</button>`;
     inner=`<div class="mhead"><b>メニュー</b></div>
       <p class="msec">ツール</p>
+      ${G&&G.mode!==2&&Z.phase==="prep"?item("loadopp","一人二役：相手デッキを読み込む","もう1つデッキを読み込み、盤面をタップで反転して両側を操作"):""}
       ${item("openfh","初手シミュレーター","初手7枚に来る確率を理論値で計算（マリガン率など）")}
-      ${item("opptoggle",Z.opp&&Z.opp.show?"一人二役カウンターを隠す":"一人二役カウンターを表示","相手のサイド・手札・ベンチ・ダメージを記録")}
+      ${G&&G.mode!==2?item("opptoggle",Z.opp&&Z.opp.show?"相手カウンター（簡易）を隠す":"相手カウンター（簡易）を表示","相手のサイド・手札・ベンチ・ダメージを数字だけ記録"):""}
       ${item("openlog","操作ログ","この対戦の行動履歴を見る")}
       <p class="msec">リセット</p>
       ${item("setup","対戦準備からやり直す","全カードを山札に戻し、手札7枚＋サイド6枚を配り直す")}
@@ -1485,6 +1624,7 @@ document.addEventListener("click",(e)=>{
     case "shuf": shuffleDeck(); break;
     case "undo": undo(); break;
     case "battlestart": {
+      if(G&&G.mode===2){ twoPlayerStart(); break; }
       const f=Math.random()<0.5?"sen":"kou";
       mutate(z=>{
         z.phase="battle";z.turn=1;z.eUsed=false;z.sUsed=false;z.first=f;
@@ -1579,8 +1719,33 @@ document.addEventListener("click",(e)=>{
     /* 新機能：クイックコマンド・ターン・重ねカード・履歴 */
     case "quick": runQuick(el.dataset.act,parseInt(el.dataset.uid,10)); break;
     case "nextturn":
+      if(G&&G.mode===2){ nextTurn2(); break; }
       if(Z&&Z.waitDraw){toast("まず「カードを引いて番を開始」を押してください");break;}
       nextTurn(); break;
+    case "flipview": {
+      if(!G||G.mode!==2)break;
+      const prev=snap(G);
+      G.view=otherKey(G.view); syncZ();
+      ui.sheet=null; ui.modal=null; ui.target=null;
+      pushHist(prev); autosave();
+      renderPlay(); renderOverlay();
+      break;
+    }
+    case "loadopp":
+      ui.forB=true; ui.modal=null; ui.screen="setup"; render();
+      break;
+    case "cancelforb":
+      ui.forB=false; ui.screen="play"; render();
+      break;
+    case "resume": {
+      const sv=store.get("autosave",null);
+      if(sv&&sv.G){
+        G=sv.G; syncZ(); history=[];
+        ui.forB=false; ui.screen="play"; ui.sheet=null; ui.modal=null; ui.target=null;
+        render(); toast("前回の続きから再開しました");
+      }
+      break;
+    }
     case "togglee": mutate(z=>{z.eUsed=!z.eUsed;}); break;
     case "toggles":
       if(supBlocked()){toast("先攻の最初の番はサポートを使えません");break;}
